@@ -39,6 +39,10 @@ public struct KeyboardModel: Identifiable, Sendable {
         case fnReachable(fnCode: UInt8)
         /// The Fn layer must contain `code` (the key that switches back to the factory layout).
         case fnLayerContains(code: UInt8, message: String)
+        /// Some key must be `fnCode` on both layer `base` and layer `fn` (0-based).
+        case fnReachableIn(base: Int, fn: Int, fnCode: UInt8, message: String)
+        /// Layer `layer` (0-based) must contain `code`.
+        case layerContains(layer: Int, code: UInt8, message: String)
     }
 
     public let id: String
@@ -60,6 +64,12 @@ public struct KeyboardModel: Identifiable, Sendable {
 
     /// Pause between packets the host sends.
     public let packetGap: TimeInterval
+    /// Before sending key records, confirm the write started: get a version reply, send the
+    /// write-start command, then read the keymap back and require it to be empty. Without
+    /// this, a lost write-start makes the firmware store the records over its settings.
+    public let confirmsWriteStart: Bool
+    /// Whether the board has per-key lighting the tool may read and write.
+    public let supportsLighting: Bool
 
     public let keys: [Key]
     /// Board size in key units.
@@ -68,13 +78,18 @@ public struct KeyboardModel: Identifiable, Sendable {
 
     private let baseCode: @Sendable (Int) -> UInt8
     private let fnLayer: [Int: UInt8]
+    /// Factory codes per layer (0 = empty), when the board defines more than base + Fn.
+    private let factoryLayers: [[UInt8]]?
 
     public init(id: String, name: String, productIDs: Set<Int>, macModeProductPrefixes: [String],
                 keyCount: Int, firmwareLayerCount: Int, layerNames: [String],
                 writePolicy: WritePolicy, safetyChecks: [SafetyCheck], keymapNote: String,
                 packetGap: TimeInterval, keys: [Key], width: Double, height: Double,
-                baseCode: @escaping @Sendable (Int) -> UInt8, fnLayer: [Int: UInt8]) {
+                baseCode: @escaping @Sendable (Int) -> UInt8, fnLayer: [Int: UInt8],
+                factoryLayers: [[UInt8]]? = nil, confirmsWriteStart: Bool = false,
+                supportsLighting: Bool = true) {
         precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
+        precondition(factoryLayers?.allSatisfy { $0.count == keyCount } ?? true, "\(id): factory layers must have keyCount codes")
         self.id = id
         self.name = name
         self.productIDs = productIDs
@@ -91,12 +106,15 @@ public struct KeyboardModel: Identifiable, Sendable {
         self.height = height
         self.baseCode = baseCode
         self.fnLayer = fnLayer
+        self.factoryLayers = factoryLayers
+        self.confirmsWriteStart = confirmsWriteStart
+        self.supportsLighting = supportsLighting
     }
 
     // MARK: - Registry
 
     /// Every supported board. Only these product IDs are ever opened.
-    public static let all: [KeyboardModel] = [.x87ec]
+    public static let all: [KeyboardModel] = [.x87ec, .l84]
 
     public static var allProductIDs: Set<Int> {
         all.reduce(into: Set<Int>()) { $0.formUnion($1.productIDs) }
@@ -126,8 +144,12 @@ public struct KeyboardModel: Identifiable, Sendable {
         Keymap(keyCount: keyCount, layerCount: layerCount ?? layerNames.count)
     }
 
-    /// The board's factory layout: base codes on layer 1, the stock Fn layer on layer 2.
+    /// The board's factory layout: `factoryLayers` if the board defines them, otherwise base
+    /// codes on layer 1 and the stock Fn layer on layer 2.
     public var factoryKeymap: Keymap {
+        if let tables = factoryLayers {
+            return Keymap(layers: tables.map { $0.map { $0 == 0 ? .none : .keys([$0]) } })
+        }
         var map = emptyKeymap(layerCount: max(2, layerNames.count))
         for pos in 1...keyCount {
             map.layers[0][pos - 1] = .keys([defaultCode(forPosition: pos)])
@@ -183,6 +205,13 @@ public struct KeyboardModel: Identifiable, Sendable {
                 if !map.layers[1].contains(.keys([code])) {
                     out.append(message)
                 }
+            case .fnReachableIn(let base, let fn, let fnCode, let message):
+                guard map.layers.count > max(base, fn) else { continue }
+                let both = (0..<keyCount).contains { map.layers[base][$0] == .keys([fnCode]) && map.layers[fn][$0] == .keys([fnCode]) }
+                if !both { out.append(message) }
+            case .layerContains(let layer, let code, let message):
+                guard map.layers.count > layer else { continue }
+                if !map.layers[layer].contains(.keys([code])) { out.append(message) }
             }
         }
         return out

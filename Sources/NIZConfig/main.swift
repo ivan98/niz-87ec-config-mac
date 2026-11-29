@@ -23,7 +23,7 @@ struct NIZConfigApp: App {
                 Button("Write Keys") { model.requestWriteKeys() }.keyboardShortcut("w", modifiers: [.command, .shift])
                     .disabled(!model.isConnected || model.busy != nil)
                 Button("Write Lighting") { model.writeLighting() }
-                    .disabled(!model.isConnected || model.busy != nil)
+                    .disabled(!model.isConnected || model.busy != nil || !model.board.supportsLighting)
                 Divider()
                 Button("Load Factory Key Layout") { model.loadFactoryKeys() }
             }
@@ -39,6 +39,7 @@ enum Tab: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @Bindable var model: AppModel
     @State private var tab = Tab.keys
+    @Environment(\.keyboardModel) private var board
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,6 +49,7 @@ struct ContentView: View {
             default:
                 switch tab {
                 case .keys: KeymapPane(model: model)
+                case .lighting where !board.supportsLighting: KeymapPane(model: model)
                 case .lighting: LightingPane(model: model)
                 case .stats: StatsPane(model: model)
                 }
@@ -58,7 +60,7 @@ struct ContentView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $tab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases.filter { $0 != .lighting || board.supportsLighting }) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 260)
@@ -162,7 +164,7 @@ struct MacModeHelp: View {
             Text("In Mac mode the keyboard pretends to be an Apple keyboard and hides its configuration interface.")
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 8) {
-                Label("Hold **Fn** and press **Left Alt** (third key from the left on the bottom row).", systemImage: "1.circle")
+                Label("Hold **Fn** and press **Left Alt** (third key from the left on the bottom row). Some models need both held for 3 seconds.", systemImage: "1.circle")
                 Label("Unplug the USB cable and plug it back in.", systemImage: "2.circle")
                 Label("This window connects automatically.", systemImage: "3.circle")
             }

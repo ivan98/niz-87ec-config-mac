@@ -45,7 +45,14 @@ public final class NIZKeyboard {
     public func firmwareVersion() throws -> String {
         link.drain()
         try link.send(NIZProtocol.command(NIZProtocol.version))
-        guard let p = link.receive(timeout: replyTimeout) else { throw NIZError.timeout("version") }
+        var reply = link.receive(timeout: replyTimeout)
+        if reply == nil {
+            // Some boards drop the first reply after they enumerate; ask once more.
+            link.drain()
+            try link.send(NIZProtocol.command(NIZProtocol.version))
+            reply = link.receive(timeout: replyTimeout)
+        }
+        guard let p = reply else { throw NIZError.timeout("version") }
         guard p.count > 2, p[1] == NIZProtocol.version else {
             throw NIZError.protocolError("bad version reply")
         }
@@ -86,8 +93,15 @@ public final class NIZKeyboard {
     public func writeKeymap(_ map: Keymap, layerCount: Int? = nil, progress: ((Int) -> Void)? = nil) throws {
         let n = layerCount ?? model.firmwareLayerCount
         let map = model.keymapForWrite(map, layerCount: n)
+        if model.confirmsWriteStart {
+            // The link must answer before anything is written.
+            _ = try firmwareVersion()
+        }
         link.drain()
         try link.send(NIZProtocol.command(NIZProtocol.writeKeys))
+        if model.confirmsWriteStart {
+            try confirmWriteStarted(layerCount: n)
+        }
         var done = 0
         for layer in 0..<n {
             for key in 0..<model.keyCount {
@@ -103,8 +117,21 @@ public final class NIZKeyboard {
         try link.send(NIZProtocol.keysEndPacket)
     }
 
+    /// After the write-start command the firmware's key table is empty, and a keymap read
+    /// streams it from RAM. Anything else means the command was lost: stop before any key
+    /// record is sent, because records sent without it overwrite the settings block.
+    private func confirmWriteStarted(layerCount: Int) throws {
+        Thread.sleep(forTimeInterval: 0.05)
+        let check = try readKeymap()
+        let empty = check.layers.count >= layerCount && check.layers.allSatisfy { $0.allSatisfy { $0 == .none } }
+        guard empty else {
+            throw NIZError.protocolError("the keyboard did not confirm the start of the keymap write; nothing was written. Unplug and replug it, then try again.")
+        }
+    }
+
     /// Per-key backlight colours (`model.keyCount` entries, position order).
     public func readLighting() throws -> [RGB] {
+        guard model.supportsLighting else { throw NIZError.unsupportedFeature("per-key lighting") }
         let bytes = try readBlock(command: NIZProtocol.readLight, marker: NIZProtocol.lightRecord, what: "reading lighting")
         guard bytes.count >= model.lightingByteCount else {
             throw NIZError.protocolError("lighting block is \(bytes.count) bytes")
@@ -113,6 +140,7 @@ public final class NIZKeyboard {
     }
 
     public func writeLighting(_ colors: [RGB]) throws {
+        guard model.supportsLighting else { throw NIZError.unsupportedFeature("per-key lighting") }
         precondition(colors.count == model.keyCount)
         let bytes = colors.flatMap { [$0.r, $0.g, $0.b] }
         link.drain()

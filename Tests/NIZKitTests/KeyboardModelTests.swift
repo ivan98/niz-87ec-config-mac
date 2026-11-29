@@ -7,7 +7,7 @@ final class KeyboardModelTests: XCTestCase {
             XCTAssertEqual(KeyboardModel.matching(productID: pid), .x87ec, String(format: "%04X", pid))
         }
         XCTAssertNil(KeyboardModel.matching(productID: 0x1234))
-        XCTAssertEqual(HIDLink.configProductIDs, [0x5031, 0x5131, 0x5231, 0x5331])
+        XCTAssertEqual(HIDLink.configProductIDs, [0x5031, 0x5131, 0x5231, 0x5331, 0x513D])
     }
 
     func testUnknownProductIDIsRefused() {

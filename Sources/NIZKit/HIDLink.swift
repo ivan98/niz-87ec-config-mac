@@ -4,6 +4,7 @@ import IOKit.hid
 public enum NIZError: Error, LocalizedError {
     case notFound
     case unsupportedModel(Int)
+    case unsupportedFeature(String)
     case macMode(String)
     case openFailed(IOReturn)
     case sendFailed(IOReturn)
@@ -16,8 +17,10 @@ public enum NIZError: Error, LocalizedError {
             return "No NIZ keyboard found. Plug it in via USB."
         case .unsupportedModel(let pid):
             return String(format: "This keyboard (PID %04X) is not a supported model.", pid)
+        case .unsupportedFeature(let what):
+            return "This keyboard model does not support \(what)."
         case .macMode(let name):
-            return "\(name) is in Mac mode, which hides the configuration interface. Press Fn + Left Alt, then unplug and replug the USB cable."
+            return "\(name) is in Mac mode, which hides the configuration interface. Press Fn + Left Alt (hold it for 3 s on some models), then unplug and replug the USB cable."
         case .openFailed(let r):
             return String(format: "Could not open the keyboard (IOReturn 0x%08x).", r)
         case .sendFailed(let r):

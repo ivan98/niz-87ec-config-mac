@@ -94,15 +94,15 @@ final class AppModel {
         run("Reading keyboard") { kb in
             let version = try kb.firmwareVersion()
             let map = try kb.readKeymap { n in self.report(Double(n) / Double(kb.model.keyCount * kb.model.firmwareLayerCount)) }
-            let light = try kb.readLighting()
+            let light = kb.model.supportsLighting ? try kb.readLighting() : nil
             let counts = try kb.readCounters()
             return (version, map, light, counts)
-        } done: { (result: (String, Keymap, [RGB], [UInt32])) in
+        } done: { (result: (String, Keymap, [RGB]?, [UInt32])) in
             self.firmware = result.0
             self.deviceKeymap = result.1
             self.keymap = result.1
             self.deviceLighting = result.2
-            self.lighting = result.2
+            if let light = result.2 { self.lighting = light }
             self.counters = result.3
         }
     }

@@ -18,7 +18,7 @@ struct KeymapPane: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 240)
+                    .frame(width: max(240, CGFloat(board.layerNames.count) * 64))
                     Spacer()
                     Legend()
                 }
