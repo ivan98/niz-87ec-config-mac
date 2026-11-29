@@ -13,20 +13,32 @@ extension HIDLink: ReportChannel {}
 public final class NIZKeyboard {
     public let link: ReportChannel
     public let info: DeviceInfo
+    /// The connected board; sizes and write rules come from here.
+    public let model: KeyboardModel
 
     /// Per-packet wait while the keyboard streams data back.
     public var replyTimeout: TimeInterval = 2.0
     /// Pause between packets the host sends.
-    public var packetGap: TimeInterval = 0.004
+    public var packetGap: TimeInterval
 
     public convenience init() throws {
         let hid = try HIDLink()
-        self.init(channel: hid, info: hid.info)
+        try self.init(channel: hid, info: hid.info)
     }
 
-    public init(channel: ReportChannel, info: DeviceInfo) {
+    /// Throws ``NIZError/unsupportedModel(_:)`` unless `info.productID` belongs to a known model.
+    public convenience init(channel: ReportChannel, info: DeviceInfo) throws {
+        guard let model = KeyboardModel.matching(productID: info.productID) else {
+            throw NIZError.unsupportedModel(info.productID)
+        }
+        self.init(channel: channel, info: info, model: model)
+    }
+
+    public init(channel: ReportChannel, info: DeviceInfo, model: KeyboardModel) {
         link = channel
         self.info = info
+        self.model = model
+        packetGap = model.packetGap
     }
 
     /// Firmware identification, e.g. "X87EC(S)BLe;V1.3.1;V1.0;".
@@ -57,28 +69,28 @@ public final class NIZKeyboard {
                 packets.append(q)
             }
             let (layer, key, action) = try NIZProtocol.decode(record: packets)
-            guard layer >= 1, (1...Keymap.keyCount).contains(key) else { continue }
-            layers[layer, default: Array(repeating: .none, count: Keymap.keyCount)][key - 1] = action
+            guard layer >= 1, (1...model.keyCount).contains(key) else { continue }
+            layers[layer, default: Array(repeating: .none, count: model.keyCount)][key - 1] = action
             count += 1
             progress?(count)
         }
-        let maxLayer = max(2, layers.keys.max() ?? 0)
-        return Keymap(layers: (1...maxLayer).map { layers[$0] ?? Array(repeating: .none, count: Keymap.keyCount) })
+        let maxLayer = max(model.layerNames.count, layers.keys.max() ?? 0)
+        return Keymap(layers: (1...maxLayer).map { layers[$0] ?? Array(repeating: .none, count: model.keyCount) })
     }
 
     /// Writes the keymap into the keyboard's programmable bank (Fn + Pause switches to it).
     ///
     /// Layers the firmware is not sent are left empty, so by default this writes
-    /// `Keymap.firmwareLayerCount` layers, mirroring base/Fn into any missing ones.
-    /// (The Windows tool only writes 2, which blanks layers 3-6.)
-    public func writeKeymap(_ map: Keymap, layerCount: Int = Keymap.firmwareLayerCount, progress: ((Int) -> Void)? = nil) throws {
-        let map = map.mirrored(toLayers: layerCount)
-        let n = layerCount
+    /// `model.firmwareLayerCount` layers, filled by `model.writePolicy`.
+    /// (The X87EC Windows tool only writes 2, which blanks layers 3-6.)
+    public func writeKeymap(_ map: Keymap, layerCount: Int? = nil, progress: ((Int) -> Void)? = nil) throws {
+        let n = layerCount ?? model.firmwareLayerCount
+        let map = model.keymapForWrite(map, layerCount: n)
         link.drain()
         try link.send(NIZProtocol.command(NIZProtocol.writeKeys))
         var done = 0
         for layer in 0..<n {
-            for key in 0..<Keymap.keyCount {
+            for key in 0..<model.keyCount {
                 for packet in NIZProtocol.encode(layer: layer + 1, key: key + 1, action: map.layers[layer][key]) {
                     try link.send(packet)
                     // A short pause keeps the firmware from dropping reports while it saves.
@@ -91,17 +103,17 @@ public final class NIZKeyboard {
         try link.send(NIZProtocol.keysEndPacket)
     }
 
-    /// Per-key backlight colours (87 entries, position order).
+    /// Per-key backlight colours (`model.keyCount` entries, position order).
     public func readLighting() throws -> [RGB] {
         let bytes = try readBlock(command: NIZProtocol.readLight, marker: NIZProtocol.lightRecord, what: "reading lighting")
-        guard bytes.count >= Keymap.keyCount * 3 else {
+        guard bytes.count >= model.lightingByteCount else {
             throw NIZError.protocolError("lighting block is \(bytes.count) bytes")
         }
-        return (0..<Keymap.keyCount).map { RGB(r: bytes[$0 * 3], g: bytes[$0 * 3 + 1], b: bytes[$0 * 3 + 2]) }
+        return (0..<model.keyCount).map { RGB(r: bytes[$0 * 3], g: bytes[$0 * 3 + 1], b: bytes[$0 * 3 + 2]) }
     }
 
     public func writeLighting(_ colors: [RGB]) throws {
-        precondition(colors.count == Keymap.keyCount)
+        precondition(colors.count == model.keyCount)
         let bytes = colors.flatMap { [$0.r, $0.g, $0.b] }
         link.drain()
         try link.send(NIZProtocol.command(NIZProtocol.writeLight))
@@ -115,7 +127,7 @@ public final class NIZKeyboard {
     /// Lifetime keystroke counters per key position.
     public func readCounters() throws -> [UInt32] {
         let bytes = try readBlock(command: NIZProtocol.readCounters, marker: NIZProtocol.counterRecord, what: "reading counters")
-        return (0..<Keymap.keyCount).map { i in
+        return (0..<model.keyCount).map { i in
             guard bytes.count >= i * 4 + 4 else { return 0 }
             return UInt32(bytes[i * 4]) | UInt32(bytes[i * 4 + 1]) << 8 | UInt32(bytes[i * 4 + 2]) << 16 | UInt32(bytes[i * 4 + 3]) << 24
         }

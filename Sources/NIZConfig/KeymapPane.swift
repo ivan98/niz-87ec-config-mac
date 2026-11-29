@@ -5,14 +5,16 @@ struct KeymapPane: View {
     @Bindable var model: AppModel
     @State private var layer = 0
     @State private var selected: Int? = 1
+    @Environment(\.keyboardModel) private var board
 
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Picker("Layer", selection: $layer) {
-                        Text("Base layer").tag(0)
-                        Text("Fn layer").tag(1)
+                        ForEach(Array(board.layerNames.enumerated()), id: \.offset) { i, name in
+                            Text(name).tag(i)
+                        }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -30,7 +32,7 @@ struct KeymapPane: View {
                      : "Fn layer: what each key does while Fn is held. Empty keys do nothing.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Label("The keyboard keeps a factory layout and a programmable layout; Fn + Pause switches between them. Writing always updates the programmable one, and Read shows whichever is active.", systemImage: "info.circle")
+                Label(board.keymapNote, systemImage: "info.circle")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -58,8 +60,8 @@ struct KeymapPane: View {
 
     private func style(for pos: Int) -> KeyCapStyle {
         let action = model.keymap.layers[layer][pos - 1]
-        let physical = KeyCodes.label(Layout.defaultCode(forPosition: pos))
-        let factory = Keymap.factoryDefault.layers[layer][pos - 1]
+        let physical = KeyCodes.label(board.defaultCode(forPosition: pos))
+        let factory = board.factoryKeymap.layers[layer][pos - 1]
         let changedFromDevice = model.deviceKeymap.map { $0.layers[layer][pos - 1] != action } ?? false
         var s = KeyCapStyle(title: action.shortLabel ?? physical)
         if action == .none {

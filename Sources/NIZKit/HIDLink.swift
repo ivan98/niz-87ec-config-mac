@@ -3,6 +3,7 @@ import IOKit.hid
 
 public enum NIZError: Error, LocalizedError {
     case notFound
+    case unsupportedModel(Int)
     case macMode(String)
     case openFailed(IOReturn)
     case sendFailed(IOReturn)
@@ -13,6 +14,8 @@ public enum NIZError: Error, LocalizedError {
         switch self {
         case .notFound:
             return "No NIZ keyboard found. Plug it in via USB."
+        case .unsupportedModel(let pid):
+            return String(format: "This keyboard (PID %04X) is not a supported model.", pid)
         case .macMode(let name):
             return "\(name) is in Mac mode, which hides the configuration interface. Press Fn + Left Alt, then unplug and replug the USB cable."
         case .openFailed(let r):
@@ -41,8 +44,8 @@ public struct DeviceInfo: Equatable, Sendable {
 /// (USB interface 1, usage page 0x8C, no report IDs).
 public final class HIDLink {
     public static let configVendorID = 0x0483
-    /// PIDs the Windows tool accepts (one per X87EC variant).
-    public static let configProductIDs: Set<Int> = [0x5031, 0x5131, 0x5231, 0x5331]
+    /// PIDs of every supported model; no other device is opened.
+    public static var configProductIDs: Set<Int> { KeyboardModel.allProductIDs }
     public static let configUsagePage = 0x8C
     public static let reportSize = 64
 
@@ -181,7 +184,8 @@ public final class HIDLink {
     private static func looksLikeNIZ(_ dev: IOHIDDevice) -> Bool {
         let product = stringProp(dev, kIOHIDProductKey) ?? ""
         let maker = stringProp(dev, kIOHIDManufacturerKey) ?? ""
-        return product.hasPrefix("X87") || maker.localizedCaseInsensitiveContains("milsky")
+        return KeyboardModel.all.contains { $0.macModeProductPrefixes.contains(where: product.hasPrefix) }
+            || maker.localizedCaseInsensitiveContains("milsky")
             || maker.localizedCaseInsensitiveContains("niz")
     }
 

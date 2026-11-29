@@ -6,6 +6,7 @@ import SwiftUI
 struct KeyPicker: View {
     var selected: Set<UInt8> = []
     var pick: (UInt8) -> Void
+    @Environment(\.keyboardModel) private var board
 
     @State private var tab = PickerTab.keyboard
     @State private var query = ""
@@ -50,10 +51,10 @@ struct KeyPicker: View {
 
                 if tab == .keyboard {
                     KeyboardView(selection: []) { pos in
-                        let code = Layout.defaultCode(forPosition: pos)
+                        let code = board.defaultCode(forPosition: pos)
                         return KeyCapStyle(title: KeyCodes.label(code), highlighted: selected.contains(code))
                     } onTap: { pos, _ in
-                        pick(Layout.defaultCode(forPosition: pos))
+                        pick(board.defaultCode(forPosition: pos))
                     }
                     .frame(height: 250)
                     Text("Click the key you want. Right Win, the keypad, media and functions are in the other tabs.")

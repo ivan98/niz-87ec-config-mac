@@ -21,10 +21,12 @@ enum ConnectionState: Equatable {
 @MainActor
 final class AppModel {
     var connection: ConnectionState = .searching
+    /// Model of the connected keyboard (the first supported model until one connects).
+    var board = KeyboardModel.all[0]
     var firmware = ""
-    var keymap = Keymap.factoryDefault
+    var keymap = KeyboardModel.all[0].factoryKeymap
     var deviceKeymap: Keymap?
-    var lighting = Array(repeating: RGB.off, count: Keymap.keyCount)
+    var lighting = Array(repeating: RGB.off, count: KeyboardModel.all[0].keyCount)
     var deviceLighting: [RGB]?
     var counters: [UInt32]?
     var busy: String?
@@ -43,7 +45,7 @@ final class AppModel {
 
     var keysDirty: Bool {
         guard let device = deviceKeymap else { return false }
-        return Array(keymap.layers.prefix(2)) != Array(device.layers.prefix(2))
+        return Array(keymap.layers.prefix(board.layerNames.count)) != Array(device.layers.prefix(board.layerNames.count))
     }
 
     var lightingDirty: Bool {
@@ -91,7 +93,7 @@ final class AppModel {
     func readAll() {
         run("Reading keyboard") { kb in
             let version = try kb.firmwareVersion()
-            let map = try kb.readKeymap { n in self.report(Double(n) / Double(Keymap.keyCount * 6)) }
+            let map = try kb.readKeymap { n in self.report(Double(n) / Double(kb.model.keyCount * kb.model.firmwareLayerCount)) }
             let light = try kb.readLighting()
             let counts = try kb.readCounters()
             return (version, map, light, counts)
@@ -113,7 +115,7 @@ final class AppModel {
     var pendingWriteWarnings: [String] = []
 
     func requestWriteKeys() {
-        let warnings = keymap.safetyWarnings
+        let warnings = board.safetyWarnings(for: keymap)
         if warnings.isEmpty {
             writeKeys()
         } else {
@@ -123,11 +125,11 @@ final class AppModel {
 
     func writeKeys() {
         pendingWriteWarnings = []
-        // Base/Fn are mirrored into layers 3-6 like the factory layout; the firmware
-        // leaves any layer it isn't sent empty.
-        let map = keymap.withMirroredExtraLayers()
+        // Layers past the editable ones are rebuilt by the model's write policy (X87EC:
+        // base/Fn mirrored into layers 3-6); the firmware leaves any layer it isn't sent empty.
+        let map = board.keymapWithDerivedLayers(keymap)
         run("Writing keys") { kb in
-            try kb.writeKeymap(map) { n in self.report(Double(n) / Double(Keymap.keyCount * Keymap.firmwareLayerCount)) }
+            try kb.writeKeymap(map) { n in self.report(Double(n) / Double(kb.model.keyCount * kb.model.firmwareLayerCount)) }
             Thread.sleep(forTimeInterval: 0.3)
             return try kb.readKeymap()
         } done: { (readBack: Keymap) in
@@ -166,9 +168,9 @@ final class AppModel {
     }
 
     func loadFactoryKeys() {
-        var map = Keymap.factoryDefault
+        var map = board.factoryKeymap
         // Keep any extra layers the firmware reported so the layer count stays stable.
-        if keymap.layers.count > 2 { map.layers += keymap.layers[2...] }
+        if keymap.layers.count > map.layers.count { map.layers += keymap.layers[map.layers.count...] }
         keymap = map
     }
 
@@ -195,11 +197,11 @@ final class AppModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let p = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
-            guard p.keymap.layers.allSatisfy({ $0.count == Keymap.keyCount }), p.keymap.layers.count >= 2 else {
+            guard p.keymap.layers.allSatisfy({ $0.count == board.keyCount }), p.keymap.layers.count >= board.layerNames.count else {
                 throw NIZError.protocolError("profile has the wrong number of keys")
             }
             keymap = p.keymap
-            if let l = p.lighting, l.count == Keymap.keyCount { lighting = l }
+            if let l = p.lighting, l.count == board.keyCount { lighting = l }
             notice = "Loaded \(url.lastPathComponent). Write it to the keyboard to apply."
         } catch {
             lastError = error.localizedDescription
@@ -231,6 +233,15 @@ final class AppModel {
                 switch result {
                 case .success(let (kb, value)):
                     self.keyboard = kb
+                    if self.board != kb.model {
+                        // A different board: drop the old board's edits before showing the new one.
+                        self.board = kb.model
+                        self.keymap = kb.model.factoryKeymap
+                        self.deviceKeymap = nil
+                        self.lighting = Array(repeating: .off, count: kb.model.keyCount)
+                        self.deviceLighting = nil
+                        self.counters = nil
+                    }
                     self.connection = .connected(kb.info)
                     done?(value)
                 case .failure(let error):

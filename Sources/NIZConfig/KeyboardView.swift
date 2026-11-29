@@ -9,18 +9,19 @@ struct KeyCapStyle {
     var dimmed = false
 }
 
-/// Draws the 87-key board; each key's look comes from `style`.
+/// Draws the connected model's board; each key's look comes from `style`.
 struct KeyboardView: View {
     var selection: Set<Int>
     var style: (Int) -> KeyCapStyle
     var onTap: (Int, NSEvent.ModifierFlags) -> Void
+    @Environment(\.keyboardModel) private var board
 
     var body: some View {
         GeometryReader { geo in
-            let unit = min(geo.size.width / Layout.width, geo.size.height / Layout.height)
+            let unit = min(geo.size.width / board.width, geo.size.height / board.height)
             let gap = max(2, unit * 0.06)
             ZStack(alignment: .topLeading) {
-                ForEach(Layout.keys) { key in
+                ForEach(board.keys) { key in
                     let s = style(key.position)
                     KeyCap(style: s, selected: selection.contains(key.position), unit: unit)
                         .frame(width: key.width * unit - gap, height: unit - gap)
@@ -31,10 +32,10 @@ struct KeyboardView: View {
                         .help(s.subtitle.map { "\(s.title) — \($0)" } ?? s.title)
                 }
             }
-            .frame(width: Layout.width * unit, height: Layout.height * unit, alignment: .topLeading)
+            .frame(width: board.width * unit, height: board.height * unit, alignment: .topLeading)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .aspectRatio(Layout.width / Layout.height, contentMode: .fit)
+        .aspectRatio(board.width / board.height, contentMode: .fit)
     }
 }
 

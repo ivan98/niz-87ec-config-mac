@@ -8,6 +8,7 @@ struct NIZConfigApp: App {
     var body: some Scene {
         Window("NIZ Config", id: "main") {
             ContentView(model: model)
+                .environment(\.keyboardModel, model.board)
                 .frame(minWidth: 980, minHeight: 560)
         }
         .defaultSize(width: 1240, height: 640)

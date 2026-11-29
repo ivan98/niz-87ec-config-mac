@@ -33,7 +33,7 @@ let info = DeviceInfo(vendorID: 0x0483, productID: 0x5131, product: "X87EC-RGB",
 
 final class ProtocolTests: XCTestCase {
     func testReadsCapturedKeymap() throws {
-        let kb = NIZKeyboard(channel: ScriptedChannel(replies: try fixture("keymap-read")), info: info)
+        let kb = try NIZKeyboard(channel: ScriptedChannel(replies: try fixture("keymap-read")), info: info)
         let map = try kb.readKeymap()
         XCTAssertEqual(map.layers.count, 6)
         XCTAssertEqual(map.layers[0][0], .keys([1]))          // Esc
@@ -54,9 +54,9 @@ final class ProtocolTests: XCTestCase {
 
     func testWriteSequenceMirrorsAllSixLayers() throws {
         let channel = ScriptedChannel(replies: [])
-        let kb = NIZKeyboard(channel: channel, info: info)
+        let kb = try NIZKeyboard(channel: channel, info: info)
         kb.packetGap = 0
-        try kb.writeKeymap(.factoryDefault)
+        try kb.writeKeymap(KeyboardModel.x87ec.factoryKeymap)
         XCTAssertEqual(channel.sent.first, NIZProtocol.command(0xF1))
         XCTAssertEqual(channel.sent.count, 1 + 87 * 6 + 1)
         // Layer 5 repeats the base layer, layer 6 the Fn layer.
@@ -98,7 +98,7 @@ final class ProtocolTests: XCTestCase {
     }
 
     func testReadsCapturedLightingAndIgnoresStrayRecords() throws {
-        let kb = NIZKeyboard(channel: ScriptedChannel(replies: try fixture("lighting-read")), info: info)
+        let kb = try NIZKeyboard(channel: ScriptedChannel(replies: try fixture("lighting-read")), info: info)
         let colors = try kb.readLighting()
         XCTAssertEqual(colors.count, 87)
         XCTAssertEqual(colors[0], RGB(r: 0xFF, g: 0, b: 0))
@@ -107,7 +107,7 @@ final class ProtocolTests: XCTestCase {
 
     func testLightingWriteChunks() throws {
         let channel = ScriptedChannel(replies: [])
-        let kb = NIZKeyboard(channel: channel, info: info)
+        let kb = try NIZKeyboard(channel: channel, info: info)
         kb.packetGap = 0
         try kb.writeLighting(Array(repeating: RGB(r: 1, g: 2, b: 3), count: 87))
         XCTAssertEqual(channel.sent.first, NIZProtocol.command(0xE1))
@@ -116,12 +116,13 @@ final class ProtocolTests: XCTestCase {
     }
 
     func testSafetyWarnings() {
-        XCTAssertEqual(Keymap.factoryDefault.safetyWarnings, [])
-        var map = Keymap.factoryDefault
+        let x87 = KeyboardModel.x87ec
+        XCTAssertEqual(x87.safetyWarnings(for: x87.factoryKeymap), [])
+        var map = x87.factoryKeymap
         map.layers[0][71] = .keys([72])
-        XCTAssertEqual(map.safetyWarnings.count, 1)
+        XCTAssertEqual(x87.safetyWarnings(for: map).count, 1)
         map.layers[1][76] = .none
-        XCTAssertEqual(map.safetyWarnings.count, 2)
+        XCTAssertEqual(x87.safetyWarnings(for: map).count, 2)
     }
 
     func testLayoutCoversEveryPositionOnce() {

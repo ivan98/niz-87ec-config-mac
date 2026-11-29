@@ -100,8 +100,10 @@ extension KeyAction: Codable {
 /// the X87EC(S) firmware also reports four more layers (copies of the first two
 /// on a stock keyboard).
 public struct Keymap: Equatable, Codable, Sendable {
+    @available(*, deprecated, message: "Use KeyboardModel.keyCount")
     public static let keyCount = 87
     /// Layers the X87EC(S) firmware stores: three base/Fn pairs.
+    @available(*, deprecated, message: "Use KeyboardModel.firmwareLayerCount")
     public static let firmwareLayerCount = 6
     public var layers: [[KeyAction]]
 
@@ -109,8 +111,13 @@ public struct Keymap: Equatable, Codable, Sendable {
         self.layers = layers
     }
 
+    public init(keyCount: Int, layerCount: Int) {
+        layers = Array(repeating: Array(repeating: .none, count: keyCount), count: layerCount)
+    }
+
+    @available(*, deprecated, message: "Use init(keyCount:layerCount:) or KeyboardModel.emptyKeymap()")
     public init(layerCount: Int = 2) {
-        layers = Array(repeating: Array(repeating: .none, count: Keymap.keyCount), count: layerCount)
+        self.init(keyCount: KeyboardModel.x87ec.keyCount, layerCount: layerCount)
     }
 
     /// Pads to `count` layers by repeating the base/Fn pair, as the factory layout does.
@@ -124,32 +131,20 @@ public struct Keymap: Equatable, Codable, Sendable {
     }
 
     /// Same keymap with layers 3+ replaced by copies of base/Fn.
+    @available(*, deprecated, message: "Use KeyboardModel.keymapWithDerivedLayers(_:)")
     public func withMirroredExtraLayers() -> Keymap {
-        Keymap(layers: Array(layers.prefix(2))).mirrored(toLayers: max(layers.count, Keymap.firmwareLayerCount))
+        KeyboardModel.x87ec.keymapWithDerivedLayers(self)
     }
 
     /// Problems that could leave the keyboard hard to use after writing.
+    @available(*, deprecated, message: "Use KeyboardModel.safetyWarnings(for:)")
     public var safetyWarnings: [String] {
-        var out: [String] = []
-        let fnBoth = (0..<Keymap.keyCount).contains { layers[0][$0] == .keys([KeyCodes.fn]) && layers[1][$0] == .keys([KeyCodes.fn]) }
-        if !fnBoth {
-            out.append("No key is Fn on both the base and Fn layer, so the Fn layer (and Fn + Pause to get back to the factory layout) would be unreachable.")
-        }
-        if !layers[1].contains(.keys([0x9F])) {
-            out.append("The Fn layer has no \"Programmable Keyboard\" key, so you could not switch back to the factory layout from the keyboard.")
-        }
-        return out
+        KeyboardModel.x87ec.safetyWarnings(for: self)
     }
 
     /// Factory layout of the X87EC(S)/RGB (taken from the Windows tool's table).
+    @available(*, deprecated, message: "Use KeyboardModel.factoryKeymap")
     public static var factoryDefault: Keymap {
-        var map = Keymap(layerCount: 2)
-        for pos in 1...keyCount {
-            map.layers[0][pos - 1] = .keys([Layout.defaultCode(forPosition: pos)])
-        }
-        for (pos, code) in Layout.defaultFnLayer {
-            map.layers[1][pos - 1] = .keys([code])
-        }
-        return map
+        KeyboardModel.x87ec.factoryKeymap
     }
 }

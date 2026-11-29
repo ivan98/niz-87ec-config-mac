@@ -5,6 +5,7 @@ struct LightingPane: View {
     @Bindable var model: AppModel
     @State private var selection: Set<Int> = []
     @State private var brush = Color(.sRGB, red: 1, green: 0.25, blue: 0.1)
+    @Environment(\.keyboardModel) private var board
 
     private let presets: [Color] = [
         .init(.sRGB, red: 1, green: 0, blue: 0), .init(.sRGB, red: 1, green: 0.5, blue: 0),
@@ -18,7 +19,7 @@ struct LightingPane: View {
             VStack(alignment: .leading, spacing: 12) {
                 KeyboardView(selection: selection) { pos in
                     let c = model.lighting[pos - 1]
-                    return KeyCapStyle(title: KeyCodes.label(Layout.defaultCode(forPosition: pos)),
+                    return KeyCapStyle(title: KeyCodes.label(board.defaultCode(forPosition: pos)),
                                        fill: c == .off ? Color.black.opacity(0.75) : c.color)
                 } onTap: { pos, flags in
                     if flags.contains(.option) {
@@ -52,14 +53,14 @@ struct LightingPane: View {
                         .disabled(selection.isEmpty)
                     Button("Turn selected keys off") { paint(selection, .off) }
                         .disabled(selection.isEmpty)
-                    Button("Paint every key") { paint(Set(1...Keymap.keyCount), RGB(brush)) }
+                    Button("Paint every key") { paint(Set(1...board.keyCount), RGB(brush)) }
                 }
                 Section("Select") {
-                    Button("All keys") { selection = Set(1...Keymap.keyCount) }
+                    Button("All keys") { selection = Set(1...board.keyCount) }
                     Button("Same colour as selection") {
                         guard let first = selection.first else { return }
                         let c = model.lighting[first - 1]
-                        selection = Set((1...Keymap.keyCount).filter { model.lighting[$0 - 1] == c })
+                        selection = Set((1...board.keyCount).filter { model.lighting[$0 - 1] == c })
                     }
                     .disabled(selection.isEmpty)
                     Button("Clear selection") { selection = [] }
@@ -77,9 +78,10 @@ struct LightingPane: View {
 
 struct StatsPane: View {
     @Bindable var model: AppModel
+    @Environment(\.keyboardModel) private var board
 
     var body: some View {
-        let counts = model.counters ?? Array(repeating: 0, count: Keymap.keyCount)
+        let counts = model.counters ?? Array(repeating: 0, count: board.keyCount)
         let maxCount = Double(counts.max() ?? 1)
         let total = counts.reduce(0) { $0 + UInt64($1) }
         HSplitView {
@@ -87,7 +89,7 @@ struct StatsPane: View {
                 KeyboardView(selection: []) { pos in
                     let n = counts[pos - 1]
                     let t = n == 0 ? 0 : log(Double(n) + 1) / log(maxCount + 1)
-                    return KeyCapStyle(title: KeyCodes.label(Layout.defaultCode(forPosition: pos)),
+                    return KeyCapStyle(title: KeyCodes.label(board.defaultCode(forPosition: pos)),
                                        subtitle: n.formatted(.number.notation(.compactName)),
                                        fill: heat(t))
                 } onTap: { _, _ in }
@@ -104,7 +106,7 @@ struct StatsPane: View {
                 Section("Most used") {
                     ForEach(counts.enumerated().sorted { $0.element > $1.element }.prefix(25), id: \.offset) { i, n in
                         HStack {
-                            Text(KeyCodes.name(Layout.defaultCode(forPosition: i + 1)))
+                            Text(KeyCodes.name(board.defaultCode(forPosition: i + 1)))
                             Spacer()
                             Text(n.formatted()).monospacedDigit().foregroundStyle(.secondary)
                         }

@@ -1,0 +1,195 @@
+import Foundation
+
+/// Everything that differs between NIZ boards that speak this protocol: USB IDs, key and
+/// layer counts, physical layout, factory keymap, and how a keymap is written.
+///
+/// Generic code (``NIZKeyboard``, the app, `nizctl`) takes these values from the model of
+/// the connected keyboard instead of hard-coding one board. Each supported board is a
+/// static instance in `Models/`; add new boards to ``all``.
+public struct KeyboardModel: Identifiable, Sendable {
+    /// One key cap. `position` is the 1-based index the firmware uses in key records,
+    /// lighting and counters; geometry is in key units (1u = one alpha key).
+    public struct Key: Identifiable, Hashable, Sendable {
+        public let position: Int
+        public let x: Double
+        public let y: Double
+        public let width: Double
+        public var id: Int { position }
+
+        public init(position: Int, x: Double, y: Double, width: Double) {
+            self.position = position
+            self.x = x
+            self.y = y
+            self.width = width
+        }
+    }
+
+    /// How a keymap is prepared before it is written.
+    public enum WritePolicy: Sendable {
+        /// Pad to ``KeyboardModel/firmwareLayerCount`` layers by repeating the base/Fn pair,
+        /// as the X87EC factory layout does.
+        case mirrorBaseAndFn
+        /// Write exactly ``KeyboardModel/firmwareLayerCount`` layers as given.
+        case asIs
+    }
+
+    /// Checks run on a keymap before it is written.
+    public enum SafetyCheck: Sendable {
+        /// Some key must be `fnCode` on both the base and the Fn layer.
+        case fnReachable(fnCode: UInt8)
+        /// The Fn layer must contain `code` (the key that switches back to the factory layout).
+        case fnLayerContains(code: UInt8, message: String)
+    }
+
+    public let id: String
+    public let name: String
+    /// Product IDs of the configuration interface (vendor ID ``HIDLink/configVendorID``).
+    public let productIDs: Set<Int>
+    /// Product-name prefixes that identify the board when it enumerates in Mac mode.
+    public let macModeProductPrefixes: [String]
+
+    public let keyCount: Int
+    /// Layers the firmware stores and expects in a full write.
+    public let firmwareLayerCount: Int
+    /// Layers the user edits, in order (index 0 = base layer).
+    public let layerNames: [String]
+    public let writePolicy: WritePolicy
+    public let safetyChecks: [SafetyCheck]
+    /// One-line explanation of where writes go, shown next to the keymap.
+    public let keymapNote: String
+
+    /// Pause between packets the host sends.
+    public let packetGap: TimeInterval
+
+    public let keys: [Key]
+    /// Board size in key units.
+    public let width: Double
+    public let height: Double
+
+    private let baseCode: @Sendable (Int) -> UInt8
+    private let fnLayer: [Int: UInt8]
+
+    public init(id: String, name: String, productIDs: Set<Int>, macModeProductPrefixes: [String],
+                keyCount: Int, firmwareLayerCount: Int, layerNames: [String],
+                writePolicy: WritePolicy, safetyChecks: [SafetyCheck], keymapNote: String,
+                packetGap: TimeInterval, keys: [Key], width: Double, height: Double,
+                baseCode: @escaping @Sendable (Int) -> UInt8, fnLayer: [Int: UInt8]) {
+        precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
+        self.id = id
+        self.name = name
+        self.productIDs = productIDs
+        self.macModeProductPrefixes = macModeProductPrefixes
+        self.keyCount = keyCount
+        self.firmwareLayerCount = firmwareLayerCount
+        self.layerNames = layerNames
+        self.writePolicy = writePolicy
+        self.safetyChecks = safetyChecks
+        self.keymapNote = keymapNote
+        self.packetGap = packetGap
+        self.keys = keys
+        self.width = width
+        self.height = height
+        self.baseCode = baseCode
+        self.fnLayer = fnLayer
+    }
+
+    // MARK: - Registry
+
+    /// Every supported board. Only these product IDs are ever opened.
+    public static let all: [KeyboardModel] = [.x87ec]
+
+    public static var allProductIDs: Set<Int> {
+        all.reduce(into: Set<Int>()) { $0.formUnion($1.productIDs) }
+    }
+
+    /// The model for a configuration-interface product ID, or nil if it is not supported.
+    public static func matching(productID: Int) -> KeyboardModel? {
+        all.first { $0.productIDs.contains(productID) }
+    }
+
+    // MARK: - Layout and defaults
+
+    public func key(at position: Int) -> Key? {
+        keys.first { $0.position == position }
+    }
+
+    /// Hardware code a position sends on the base layer of a stock keyboard.
+    public func defaultCode(forPosition pos: Int) -> UInt8 {
+        baseCode(pos)
+    }
+
+    /// Bytes in the per-key lighting block (RGB per key).
+    public var lightingByteCount: Int { keyCount * 3 }
+
+    /// An empty keymap with the editable layers.
+    public func emptyKeymap(layerCount: Int? = nil) -> Keymap {
+        Keymap(keyCount: keyCount, layerCount: layerCount ?? layerNames.count)
+    }
+
+    /// The board's factory layout: base codes on layer 1, the stock Fn layer on layer 2.
+    public var factoryKeymap: Keymap {
+        var map = emptyKeymap(layerCount: max(2, layerNames.count))
+        for pos in 1...keyCount {
+            map.layers[0][pos - 1] = .keys([defaultCode(forPosition: pos)])
+        }
+        for (pos, code) in fnLayer {
+            map.layers[1][pos - 1] = .keys([code])
+        }
+        return map
+    }
+
+    // MARK: - Writing
+
+    /// The keymap as it should be sent: `layerCount` layers (default: all firmware layers),
+    /// filled according to ``writePolicy``.
+    public func keymapForWrite(_ map: Keymap, layerCount: Int? = nil) -> Keymap {
+        let n = layerCount ?? firmwareLayerCount
+        switch writePolicy {
+        case .mirrorBaseAndFn:
+            return map.mirrored(toLayers: n)
+        case .asIs:
+            var out = map
+            while out.layers.count < n {
+                out.layers.append(Array(repeating: .none, count: keyCount))
+            }
+            out.layers = Array(out.layers.prefix(n))
+            return out
+        }
+    }
+
+    /// The keymap with any layers past the editable ones rebuilt by ``writePolicy``.
+    public func keymapWithDerivedLayers(_ map: Keymap) -> Keymap {
+        switch writePolicy {
+        case .mirrorBaseAndFn:
+            return Keymap(layers: Array(map.layers.prefix(2))).mirrored(toLayers: max(map.layers.count, firmwareLayerCount))
+        case .asIs:
+            return keymapForWrite(map, layerCount: max(map.layers.count, firmwareLayerCount))
+        }
+    }
+
+    /// Problems that could leave the keyboard hard to use after writing `map`.
+    public func safetyWarnings(for map: Keymap) -> [String] {
+        var out: [String] = []
+        for check in safetyChecks {
+            switch check {
+            case .fnReachable(let fn):
+                guard map.layers.count >= 2 else { continue }
+                let fnBoth = (0..<keyCount).contains { map.layers[0][$0] == .keys([fn]) && map.layers[1][$0] == .keys([fn]) }
+                if !fnBoth {
+                    out.append("No key is Fn on both the base and Fn layer, so the Fn layer (and Fn + Pause to get back to the factory layout) would be unreachable.")
+                }
+            case .fnLayerContains(let code, let message):
+                guard map.layers.count >= 2 else { continue }
+                if !map.layers[1].contains(.keys([code])) {
+                    out.append(message)
+                }
+            }
+        }
+        return out
+    }
+}
+
+extension KeyboardModel: Equatable, Hashable {
+    public static func == (a: KeyboardModel, b: KeyboardModel) -> Bool { a.id == b.id }
+    public func hash(into h: inout Hasher) { h.combine(id) }
+}

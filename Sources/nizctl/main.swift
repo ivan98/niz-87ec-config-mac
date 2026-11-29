@@ -32,8 +32,8 @@ func describe(_ action: KeyAction) -> String {
     }
 }
 
-func label(_ pos: Int) -> String {
-    KeyCodes.label(Layout.defaultCode(forPosition: pos))
+func label(_ pos: Int, _ model: KeyboardModel) -> String {
+    KeyCodes.label(model.defaultCode(forPosition: pos))
 }
 
 func run() throws {
@@ -53,7 +53,7 @@ func run() throws {
         for (li, layer) in map.layers.enumerated() where only == nil || only == li + 1 {
             print("== layer \(li + 1)")
             for (ki, action) in layer.enumerated() where action != .none {
-                print(String(format: "%3d %-6@ %@", ki + 1, label(ki + 1), describe(action)))
+                print(String(format: "%3d %-6@ %@", ki + 1, label(ki + 1, kb.model), describe(action)))
             }
         }
     case "counters":
@@ -61,11 +61,11 @@ func run() throws {
         let total = counts.reduce(0) { $0 + UInt64($1) }
         print("total keystrokes:", total)
         for (i, c) in counts.enumerated().sorted(by: { $0.element > $1.element }) {
-            print(String(format: "%3d %-6@ %10u", i + 1, label(i + 1), c))
+            print(String(format: "%3d %-6@ %10u", i + 1, label(i + 1, kb.model), c))
         }
     case "lights":
         for (i, c) in try kb.readLighting().enumerated() {
-            print(String(format: "%3d %-6@ #%02X%02X%02X", i + 1, label(i + 1), c.r, c.g, c.b))
+            print(String(format: "%3d %-6@ #%02X%02X%02X", i + 1, label(i + 1, kb.model), c.r, c.g, c.b))
         }
     case "backup":
         guard let path = args.first else { print(usage); return }
@@ -78,9 +78,9 @@ func run() throws {
         guard let path = args.first else { print(usage); return }
         let profile = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
         if cmd != "restore-lights" {
-            for w in profile.keymap.safetyWarnings { print("warning:", w) }
+            for w in kb.model.safetyWarnings(for: profile.keymap) { print("warning:", w) }
             try kb.writeKeymap(profile.keymap)
-            print("wrote keymap (\(Keymap.firmwareLayerCount) layers) to the programmable bank")
+            print("wrote keymap (\(kb.model.firmwareLayerCount) layers) to the programmable bank")
         }
         if cmd != "restore-keys", let lighting = profile.lighting {
             try kb.writeLighting(lighting)

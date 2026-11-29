@@ -5,6 +5,7 @@ struct KeyEditor: View {
     @Binding var action: KeyAction
     let position: Int
     let layer: Int
+    @Environment(\.keyboardModel) private var board
 
     private enum Kind: String, CaseIterable, Identifiable {
         case none = "None", keys = "Key / Combo", repeating = "Repeat", macro = "Macro"
@@ -20,7 +21,7 @@ struct KeyEditor: View {
             case .macro: return .macro
             }
         } set: { new in
-            let codes = action.codes.isEmpty ? [Layout.defaultCode(forPosition: position)] : action.codes
+            let codes = action.codes.isEmpty ? [board.defaultCode(forPosition: position)] : action.codes
             switch new {
             case .none: action = .none
             case .keys: action = .keys(Array(codes.prefix(6)))
@@ -33,7 +34,7 @@ struct KeyEditor: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Physical key", value: KeyCodes.name(Layout.defaultCode(forPosition: position)))
+                LabeledContent("Physical key", value: KeyCodes.name(board.defaultCode(forPosition: position)))
                 LabeledContent("Position", value: "\(position)")
                 Picker("Action", selection: kind) {
                     ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
@@ -67,7 +68,7 @@ struct KeyEditor: View {
 
             Section {
                 Button("Restore factory assignment") {
-                    action = Keymap.factoryDefault.layers[layer][position - 1]
+                    action = board.factoryKeymap.layers[layer][position - 1]
                 }
             }
         }
