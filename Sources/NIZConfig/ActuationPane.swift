@@ -22,7 +22,7 @@ struct ActuationPane: View {
                         selection = [pos]
                     }
                 }
-                Text("Each key shows its press point in 28ths of its travel. Click a key, or ⌘-click several, to watch them. The press point and release limit only act in rapid-trigger mode (Fn + F8 cycles high → low → rapid trigger).")
+                Text("Each key shows its press point in 28ths of its travel; orange keys are not yet written. Click a key, or ⌘-click several, to edit and watch them. These settings only act in rapid-trigger mode (Fn + F8 cycles high → low → rapid trigger), which cannot be read over USB.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -30,6 +30,10 @@ struct ActuationPane: View {
             .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
 
             VStack(alignment: .leading, spacing: 14) {
+                if model.actuation != nil, let limits = model.actuationLimits, !selection.isEmpty {
+                    editor(limits)
+                }
+                checks
                 Toggle("Live key travel", isOn: Binding {
                     model.liveTravelOn
                 } set: { on in
@@ -63,11 +67,75 @@ struct ActuationPane: View {
         .onDisappear { model.stopLiveTravel() }
     }
 
+    // MARK: - Editing
+
+    private func editor(_ limits: ActuationLimits) -> some View {
+        let keys = selection.sorted()
+        let first = model.actuation.map { $0[keys[0] - 1] }
+        let mixed = Set(keys.compactMap { model.actuation?[$0 - 1] }).count > 1
+        return GroupBox(keys.count == 1 ? "\(model.keyName(keys[0])) (key \(keys[0]))" : "\(keys.count) keys selected") {
+            VStack(alignment: .leading, spacing: 10) {
+                row("Press point", value: first?.press, range: limits.press,
+                    detail: { "\($0)/28 of travel, ≈\(mm($0)) mm" }) { v in model.setActuation(selection) { $0.press = v } }
+                row("Release limit", value: first?.release, range: limits.release,
+                    detail: { "\($0)/28 of travel, ≈\(mm($0)) mm" }) { v in model.setActuation(selection) { $0.release = v } }
+                row("Sensitivity", value: first?.sensitivity, range: limits.sensitivity,
+                    detail: { "level \($0), ≈\(mm($0 + 1)) mm to re-trigger" }) { v in model.setActuation(selection) { $0.sensitivity = v } }
+                if mixed {
+                    Text("The selected keys have different settings; a change sets it on all of them.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text("The mm values use the vendor tool's 0.1 mm scale and are approximate.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(4)
+        }
+    }
+
+    private func row(_ title: String, value: UInt8?, range: ClosedRange<UInt8>,
+                     detail: @escaping (UInt8) -> String, set: @escaping (UInt8) -> Void) -> some View {
+        let v = value ?? range.lowerBound
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).frame(width: 96, alignment: .leading)
+                Slider(value: Binding(get: { Double(v) }, set: { set(UInt8($0.rounded())) }),
+                       in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
+                Stepper("", value: Binding(get: { Int(v) }, set: { set(UInt8($0)) }),
+                        in: Int(range.lowerBound)...Int(range.upperBound))
+                    .labelsHidden()
+                Text("\(v)").monospacedDigit().frame(width: 24, alignment: .trailing)
+            }
+            Text(detail(v)).font(.caption).foregroundStyle(.secondary).padding(.leading, 100)
+        }
+    }
+
+    private func mm(_ v: UInt8) -> String { String(format: "%.1f", Double(v) / 10) }
+
+    @ViewBuilder private var checks: some View {
+        let problems = model.actuationProblems
+        let warnings = model.actuationWarnings
+        if !problems.isEmpty || !warnings.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(problems.prefix(4)), id: \.self) {
+                    Label($0, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                }
+                if problems.count > 4 { Text("…and \(problems.count - 4) more. Fix these before writing.").foregroundStyle(.red) }
+                ForEach(Array(warnings.prefix(4)), id: \.self) {
+                    Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            }
+            .font(.caption)
+        }
+    }
+
     private func style(for pos: Int) -> KeyCapStyle {
         let name = board.keyCodes.label(board.defaultCode(forPosition: pos))
         var s = KeyCapStyle(title: name)
         if let a = model.actuation, pos <= a.count {
             s.subtitle = "\(a[pos - 1].press)"
+            if let d = model.deviceActuation, pos <= d.count, d[pos - 1] != a[pos - 1] {
+                s.fill = Color.orange.opacity(0.35)   // not yet written
+            }
         }
         if let t = model.travel[pos], t > 0 {
             s.fill = Color.accentColor.opacity(0.15 + 0.6 * Double(t) / 28)

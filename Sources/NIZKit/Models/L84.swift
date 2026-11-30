@@ -43,8 +43,11 @@ extension KeyboardModel {
         keyCodes: l84KeyCodes,
         actuationLimits: [
             // V1.2.17 loader: a, b 6-28, c 0-4. V1.2.27 widened them (S27 0x869c, 0x86ea).
-            FirmwareActuationLimits(fromVersion: [1, 0, 0], limits: ActuationLimits(press: 6...28, release: 6...28, sensitivity: 0...4)),
-            FirmwareActuationLimits(fromVersion: [1, 2, 27], limits: ActuationLimits(press: 4...28, release: 4...28, sensitivity: 0...6)),
+            // Factory default per key: 08 14 01 before V1.2.27, 06 14 01 from V1.2.27 (S27 0x5118).
+            FirmwareActuationLimits(fromVersion: [1, 0, 0], limits: ActuationLimits(press: 6...28, release: 6...28, sensitivity: 0...4),
+                                    factoryDefault: ActuationSetting(press: 8, release: 20, sensitivity: 1)),
+            FirmwareActuationLimits(fromVersion: [1, 2, 27], limits: ActuationLimits(press: 4...28, release: 4...28, sensitivity: 0...6),
+                                    factoryDefault: ActuationSetting(press: 6, release: 20, sensitivity: 1)),
         ],
         // Key position -> calibration matrix cell, from the key map at S27 0xB7B8.
         calibrationCells: [0, 1, 2, 3, 4, 5, 24, 25, 26, 27, 28, 29, 82, 74, 77, 75,

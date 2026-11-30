@@ -62,10 +62,13 @@ public struct FirmwareActuationLimits: Sendable {
     /// First firmware version these limits apply to, e.g. [1, 2, 27].
     public var fromVersion: [Int]
     public var limits: ActuationLimits
+    /// The setting the firmware's factory reset gives every key.
+    public var factoryDefault: ActuationSetting?
 
-    public init(fromVersion: [Int], limits: ActuationLimits) {
+    public init(fromVersion: [Int], limits: ActuationLimits, factoryDefault: ActuationSetting? = nil) {
         self.fromVersion = fromVersion
         self.limits = limits
+        self.factoryDefault = factoryDefault
     }
 
     /// "L84EC(S)BLe;V1.2.29;V2.0;" -> [1, 2, 29] (the first "V" field).

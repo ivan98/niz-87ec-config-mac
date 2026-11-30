@@ -55,6 +55,8 @@ final class ActuationCalibrationTests: XCTestCase {
         XCTAssertEqual(m.actuationLimits(forFirmware: "L84EC(S)BLe;V1.2.17;V2.0;")?.sensitivity, 0...4)
         XCTAssertEqual(m.actuationLimits(forFirmware: "garbled")?.press, 6...28)
         XCTAssertNil(KeyboardModel.x87ec.actuationLimits(forFirmware: "X87EC;V1.3.1;"))
+        XCTAssertEqual(m.actuationDefault(forFirmware: "L84EC(S)BLe;V1.2.29;V2.0;"), ActuationSetting(press: 6, release: 20, sensitivity: 1))
+        XCTAssertEqual(m.actuationDefault(forFirmware: "L84EC(S)BLe;V1.2.17;V2.0;"), ActuationSetting(press: 8, release: 20, sensitivity: 1))
     }
 
     // MARK: Calibration

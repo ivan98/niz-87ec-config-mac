@@ -95,7 +95,14 @@ struct ContentView: View {
                     Button { model.writeLighting() } label: { Label("Write Lighting", systemImage: "square.and.arrow.down.on.square") }
                         .disabled(!model.isConnected || model.busy != nil || !model.lightingDirty)
                 case .actuation:
-                    EmptyView()
+                    Button { model.revertActuation() } label: { Label("Revert", systemImage: "arrow.uturn.backward") }
+                        .disabled(!model.actuationDirty || model.busy != nil)
+                    Button { model.loadDefaultActuation() } label: { Label("Defaults", systemImage: "arrow.counterclockwise") }
+                        .help("Set every key to the firmware's factory actuation")
+                        .disabled(model.actuation == nil || model.busy != nil)
+                    Button { model.writeActuation() } label: { Label("Write Actuation", systemImage: "square.and.arrow.down.on.square") }
+                        .help(model.actuationProblems.first ?? "Write the actuation settings to the keyboard")
+                        .disabled(!model.isConnected || model.busy != nil || !model.actuationDirty || !model.actuationProblems.isEmpty)
                 case .stats:
                     Button { model.readCounters() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                         .disabled(!model.isConnected || model.busy != nil)

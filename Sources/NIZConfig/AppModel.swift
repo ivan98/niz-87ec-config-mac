@@ -35,6 +35,8 @@ final class AppModel {
     /// Live key travel per position (0–28) while live travel is on.
     var travel: [Int: Int] = [:]
     var liveTravelOn = false
+    /// Deepest travel seen per position since the board connected (for press-point warnings).
+    var travelMax: [Int: Int] = [:]
     var busy: String?
     var progress: Double?
     var lastError: String?
@@ -225,7 +227,7 @@ final class AppModel {
         Task { @MainActor in self.progress = min(1, fraction) }
     }
 
-    private func run<T>(_ label: String,
+    func run<T>(_ label: String,
                         _ work: @escaping (NIZKeyboard) throws -> T,
                         done: ((T) -> Void)? = nil) {
         busy = label
@@ -254,6 +256,7 @@ final class AppModel {
                         self.counters = nil
                         self.actuation = nil
                         self.deviceActuation = nil
+                        self.travelMax = [:]
                         self.stopLiveTravel()
                     }
                     self.connection = .connected(kb.info)

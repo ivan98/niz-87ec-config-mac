@@ -135,9 +135,18 @@ public struct KeyboardModel: Identifiable, Sendable {
     /// "L84EC(S)BLe;V1.2.29;V2.0;": the newest entry not newer than the version, or the oldest
     /// (narrowest) entry when the version cannot be read.
     public func actuationLimits(forFirmware version: String) -> ActuationLimits? {
+        actuationEntry(forFirmware: version)?.limits
+    }
+
+    /// The per-key setting the firmware's factory reset writes, for a firmware version.
+    public func actuationDefault(forFirmware version: String) -> ActuationSetting? {
+        actuationEntry(forFirmware: version)?.factoryDefault
+    }
+
+    private func actuationEntry(forFirmware version: String) -> FirmwareActuationLimits? {
         guard let first = actuationLimits.first else { return nil }
-        guard let v = FirmwareActuationLimits.parseVersion(version) else { return first.limits }
-        return actuationLimits.last { $0.fromVersion.lexicographicallyPrecedes(v) || $0.fromVersion == v }?.limits ?? first.limits
+        guard let v = FirmwareActuationLimits.parseVersion(version) else { return first }
+        return actuationLimits.last { $0.fromVersion.lexicographicallyPrecedes(v) || $0.fromVersion == v } ?? first
     }
 
     // MARK: - Registry
