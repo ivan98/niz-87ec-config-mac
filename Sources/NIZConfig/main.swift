@@ -8,7 +8,6 @@ struct NIZConfigApp: App {
     var body: some Scene {
         Window("NIZ Config", id: "main") {
             ContentView(model: model)
-                .environment(\.keyboardModel, model.board)
                 .frame(minWidth: 980, minHeight: 560)
         }
         .defaultSize(width: 1240, height: 640)
@@ -39,7 +38,8 @@ enum Tab: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @Bindable var model: AppModel
     @State private var tab = Tab.keys
-    @Environment(\.keyboardModel) private var board
+    // Read from the model, not the environment: this view is where the environment is set.
+    private var board: KeyboardModel { model.board }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -57,6 +57,9 @@ struct ContentView: View {
             Divider()
             StatusBar(model: model)
         }
+        // Set here, inside a view that observes the model, so every pane draws the
+        // connected board. A value set on the Scene is not reliably refreshed.
+        .environment(\.keyboardModel, model.board)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $tab) {

@@ -18,6 +18,7 @@ struct KeymapPane: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .onChange(of: board.id) { _, _ in layer = 0 }
                     .frame(width: max(240, CGFloat(board.layerNames.count) * 64))
                     Spacer()
                     Legend()
@@ -51,18 +52,25 @@ struct KeymapPane: View {
         }
     }
 
+    private func inRange(_ map: Keymap, _ layer: Int, _ pos: Int) -> Bool {
+        layer < map.layers.count && pos >= 1 && pos <= map.layers[layer].count
+    }
+
     private func binding(layer: Int, position: Int) -> Binding<KeyAction> {
         Binding(
-            get: { model.keymap.layers[layer][position - 1] },
-            set: { model.keymap.layers[layer][position - 1] = $0 }
+            get: { inRange(model.keymap, layer, position) ? model.keymap.layers[layer][position - 1] : .none },
+            set: { if inRange(model.keymap, layer, position) { model.keymap.layers[layer][position - 1] = $0 } }
         )
     }
 
     private func style(for pos: Int) -> KeyCapStyle {
+        // The keymap and the drawn board can differ for a moment when another board connects.
+        guard inRange(model.keymap, layer, pos) else { return KeyCapStyle(title: "", dimmed: true) }
         let action = model.keymap.layers[layer][pos - 1]
         let physical = KeyCodes.label(board.defaultCode(forPosition: pos))
-        let factory = board.factoryKeymap.layers[layer][pos - 1]
-        let changedFromDevice = model.deviceKeymap.map { $0.layers[layer][pos - 1] != action } ?? false
+        let factoryMap = board.factoryKeymap
+        let factory = inRange(factoryMap, layer, pos) ? factoryMap.layers[layer][pos - 1] : .none
+        let changedFromDevice = model.deviceKeymap.map { inRange($0, layer, pos) && $0.layers[layer][pos - 1] != action } ?? false
         var s = KeyCapStyle(title: action.shortLabel ?? physical)
         if action == .none {
             s.title = physical
