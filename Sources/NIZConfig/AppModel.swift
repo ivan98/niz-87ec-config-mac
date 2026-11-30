@@ -29,13 +29,21 @@ final class AppModel {
     var lighting = Array(repeating: RGB.off, count: KeyboardModel.all[0].keyCount)
     var deviceLighting: [RGB]?
     var counters: [UInt32]?
+    /// Per-key actuation as edited, and as last read from the keyboard.
+    var actuation: [ActuationSetting]?
+    var deviceActuation: [ActuationSetting]?
+    /// Live key travel per position (0–28) while live travel is on.
+    var travel: [Int: Int] = [:]
+    var liveTravelOn = false
     var busy: String?
     var progress: Double?
     var lastError: String?
     var notice: String?
 
-    @ObservationIgnored private var keyboard: NIZKeyboard?
-    @ObservationIgnored private let io = DispatchQueue(label: "niz.io")
+    @ObservationIgnored var keyboard: NIZKeyboard?
+    @ObservationIgnored let io = DispatchQueue(label: "niz.io")
+    @ObservationIgnored var travelTimer: Timer?
+    @ObservationIgnored var travelInFlight = false
     @ObservationIgnored private var pollTimer: Timer?
 
     var isConnected: Bool {
@@ -96,14 +104,17 @@ final class AppModel {
             let map = try kb.readKeymap { n in self.report(Double(n) / Double(kb.model.keyCount * kb.model.firmwareLayerCount)) }
             let light = kb.model.supportsLighting ? try kb.readLighting() : nil
             let counts = try kb.readCounters()
-            return (version, map, light, counts)
-        } done: { (result: (String, Keymap, [RGB]?, [UInt32])) in
+            let act = kb.model.supportsActuation ? try kb.readActuation() : nil
+            return (version, map, light, counts, act)
+        } done: { (result: (String, Keymap, [RGB]?, [UInt32], [ActuationSetting]?)) in
             self.firmware = result.0
             self.deviceKeymap = result.1
             self.keymap = result.1
             self.deviceLighting = result.2
             if let light = result.2 { self.lighting = light }
             self.counters = result.3
+            self.deviceActuation = result.4
+            self.actuation = result.4
         }
     }
 
@@ -241,6 +252,9 @@ final class AppModel {
                         self.lighting = Array(repeating: .off, count: kb.model.keyCount)
                         self.deviceLighting = nil
                         self.counters = nil
+                        self.actuation = nil
+                        self.deviceActuation = nil
+                        self.stopLiveTravel()
                     }
                     self.connection = .connected(kb.info)
                     done?(value)

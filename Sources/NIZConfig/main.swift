@@ -31,7 +31,7 @@ struct NIZConfigApp: App {
 }
 
 enum Tab: String, CaseIterable, Identifiable {
-    case keys = "Keys", lighting = "Lighting", stats = "Stats"
+    case keys = "Keys", lighting = "Lighting", actuation = "Actuation", stats = "Stats"
     var id: String { rawValue }
 }
 
@@ -40,6 +40,14 @@ struct ContentView: View {
     @State private var tab = Tab.keys
     // Read from the model, not the environment: this view is where the environment is set.
     private var board: KeyboardModel { model.board }
+
+    private func isShown(_ t: Tab) -> Bool {
+        switch t {
+        case .lighting: return board.supportsLighting
+        case .actuation: return board.supportsActuation || board.supportsKeyTravel
+        default: return true
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,6 +59,8 @@ struct ContentView: View {
                 case .keys: KeymapPane(model: model)
                 case .lighting where !board.supportsLighting: KeymapPane(model: model)
                 case .lighting: LightingPane(model: model)
+                case .actuation where !(board.supportsActuation || board.supportsKeyTravel): KeymapPane(model: model)
+                case .actuation: ActuationPane(model: model)
                 case .stats: StatsPane(model: model)
                 }
             }
@@ -63,10 +73,10 @@ struct ContentView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $tab) {
-                    ForEach(Tab.allCases.filter { $0 != .lighting || board.supportsLighting }) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases.filter(isShown)) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 260)
+                .frame(width: 340)
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { model.readAll() } label: { Label("Read", systemImage: "arrow.down.circle") }
@@ -84,6 +94,8 @@ struct ContentView: View {
                         .disabled(!model.lightingDirty || model.busy != nil)
                     Button { model.writeLighting() } label: { Label("Write Lighting", systemImage: "square.and.arrow.down.on.square") }
                         .disabled(!model.isConnected || model.busy != nil || !model.lightingDirty)
+                case .actuation:
+                    EmptyView()
                 case .stats:
                     Button { model.readCounters() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                         .disabled(!model.isConnected || model.busy != nil)
