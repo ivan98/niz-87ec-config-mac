@@ -72,6 +72,14 @@ public struct KeyboardModel: Identifiable, Sendable {
     public let supportsLighting: Bool
     /// The key codes the board understands, with its names.
     public let keyCodes: KeyCodeTable
+    /// Per-key actuation (`D2`/`D4`/`D1`, read with `D3`) with the accepted values for each
+    /// firmware version, oldest first. Empty: the board has no per-key actuation.
+    public let actuationLimits: [FirmwareActuationLimits]
+    /// Calibration matrix cell (row × 6 + column, 0-based) of each key position, for the
+    /// calibration commands (`D9`/`DB`/`DD`, read with `DC`). Nil: no calibration support.
+    public let calibrationCells: [Int]?
+    /// Live key travel (`CF`).
+    public let supportsKeyTravel: Bool
 
     public let keys: [Key]
     /// Board size in key units.
@@ -89,7 +97,9 @@ public struct KeyboardModel: Identifiable, Sendable {
                 packetGap: TimeInterval, keys: [Key], width: Double, height: Double,
                 baseCode: @escaping @Sendable (Int) -> UInt8, fnLayer: [Int: UInt8],
                 factoryLayers: [[UInt8]]? = nil, confirmsWriteStart: Bool = false,
-                supportsLighting: Bool = true, keyCodes: KeyCodeTable = .standard) {
+                supportsLighting: Bool = true, keyCodes: KeyCodeTable = .standard,
+                actuationLimits: [FirmwareActuationLimits] = [], calibrationCells: [Int]? = nil,
+                supportsKeyTravel: Bool = false) {
         precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
         precondition(factoryLayers?.allSatisfy { $0.count == keyCount } ?? true, "\(id): factory layers must have keyCount codes")
         self.id = id
@@ -112,6 +122,22 @@ public struct KeyboardModel: Identifiable, Sendable {
         self.confirmsWriteStart = confirmsWriteStart
         self.supportsLighting = supportsLighting
         self.keyCodes = keyCodes
+        precondition(calibrationCells.map { $0.count == keyCount && Set($0).count == keyCount } ?? true, "\(id): one distinct calibration cell per key")
+        self.actuationLimits = actuationLimits
+        self.calibrationCells = calibrationCells
+        self.supportsKeyTravel = supportsKeyTravel
+    }
+
+    public var supportsActuation: Bool { !actuationLimits.isEmpty }
+    public var supportsCalibration: Bool { calibrationCells != nil }
+
+    /// Accepted actuation values for a firmware version string such as
+    /// "L84EC(S)BLe;V1.2.29;V2.0;": the newest entry not newer than the version, or the oldest
+    /// (narrowest) entry when the version cannot be read.
+    public func actuationLimits(forFirmware version: String) -> ActuationLimits? {
+        guard let first = actuationLimits.first else { return nil }
+        guard let v = FirmwareActuationLimits.parseVersion(version) else { return first.limits }
+        return actuationLimits.last { $0.fromVersion.lexicographicallyPrecedes(v) || $0.fromVersion == v }?.limits ?? first.limits
     }
 
     // MARK: - Registry

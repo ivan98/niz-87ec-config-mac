@@ -23,6 +23,8 @@ public final class NIZKeyboard {
     /// Pause after a streamed read ends. The firmware clears its pending-request flag a few
     /// milliseconds after it sends the end frame, so a command sent sooner is dropped.
     public var streamSettle: TimeInterval = 0.02
+    /// Longest wait for a calibration capture's acknowledgement (a capture takes about 1.5 s).
+    public var captureTimeout: TimeInterval = 10
 
     public convenience init() throws {
         let hid = try HIDLink()
@@ -167,14 +169,14 @@ public final class NIZKeyboard {
         }
     }
 
-    /// Sends `command`, then collects `[0x00, marker, len, data...]` packets until 0xE6.
-    private func readBlock(command: UInt8, marker: UInt8, what: String) throws -> [UInt8] {
+    /// Sends `command`, then collects `[0x00, marker, len, data...]` packets until `end` (default 0xE6).
+    func readBlock(command: UInt8, marker: UInt8, end: UInt8 = NIZProtocol.dataEnd, what: String) throws -> [UInt8] {
         link.drain()
         try link.send(NIZProtocol.command(command))
         var bytes: [UInt8] = []
         while true {
             guard let p = link.receive(timeout: replyTimeout) else { throw NIZError.timeout(what) }
-            if p[0] == NIZProtocol.dataEnd || p[1] == NIZProtocol.dataEnd {
+            if p[0] == end || p[1] == end {
                 Thread.sleep(forTimeInterval: streamSettle)
                 break
             }

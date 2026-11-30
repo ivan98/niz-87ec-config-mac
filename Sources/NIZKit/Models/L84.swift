@@ -40,7 +40,20 @@ extension KeyboardModel {
         factoryLayers: (0..<3).flatMap { _ in [l84Factory[0], l84Factory[1], l84Factory[1]] },
         confirmsWriteStart: true,
         supportsLighting: false,
-        keyCodes: l84KeyCodes
+        keyCodes: l84KeyCodes,
+        actuationLimits: [
+            // V1.2.17 loader: a, b 6-28, c 0-4. V1.2.27 widened them (S27 0x869c, 0x86ea).
+            FirmwareActuationLimits(fromVersion: [1, 0, 0], limits: ActuationLimits(press: 6...28, release: 6...28, sensitivity: 0...4)),
+            FirmwareActuationLimits(fromVersion: [1, 2, 27], limits: ActuationLimits(press: 4...28, release: 4...28, sensitivity: 0...6)),
+        ],
+        // Key position -> calibration matrix cell, from the key map at S27 0xB7B8.
+        calibrationCells: [0, 1, 2, 3, 4, 5, 24, 25, 26, 27, 28, 29, 82, 74, 77, 75,
+                           6, 7, 8, 9, 10, 11, 30, 31, 32, 33, 34, 35, 83, 76, 73,
+                           12, 13, 14, 15, 16, 17, 36, 37, 38, 39, 40, 41, 81, 72, 79,
+                           18, 19, 20, 21, 22, 23, 42, 43, 44, 45, 46, 47, 80, 78,
+                           48, 49, 50, 51, 52, 53, 84, 54, 55, 56, 57, 58, 59, 66,
+                           60, 61, 62, 63, 64, 65, 69, 70, 71, 68, 67],
+        supportsKeyTravel: true
     )
 
     /// Function codes as the L84 firmware (V1.2.27) handles them, named after the L84 Windows
