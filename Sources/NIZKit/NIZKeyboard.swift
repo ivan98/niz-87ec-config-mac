@@ -20,6 +20,9 @@ public final class NIZKeyboard {
     public var replyTimeout: TimeInterval = 2.0
     /// Pause between packets the host sends.
     public var packetGap: TimeInterval
+    /// Pause after a streamed read ends. The firmware clears its pending-request flag a few
+    /// milliseconds after it sends the end frame, so a command sent sooner is dropped.
+    public var streamSettle: TimeInterval = 0.02
 
     public convenience init() throws {
         let hid = try HIDLink()
@@ -68,7 +71,10 @@ public final class NIZKeyboard {
         var count = 0
         while true {
             guard let p = link.receive(timeout: replyTimeout) else { throw NIZError.timeout("reading keys") }
-            if p[0] == NIZProtocol.keysEnd { break }
+            if p[0] == NIZProtocol.keysEnd {
+                Thread.sleep(forTimeInterval: streamSettle)
+                break
+            }
             guard p[1] == NIZProtocol.keyRecord else { continue }
             var packets = [p]
             for _ in 1..<NIZProtocol.recordLength(first: p) {
@@ -168,7 +174,10 @@ public final class NIZKeyboard {
         var bytes: [UInt8] = []
         while true {
             guard let p = link.receive(timeout: replyTimeout) else { throw NIZError.timeout(what) }
-            if p[0] == NIZProtocol.dataEnd || p[1] == NIZProtocol.dataEnd { break }
+            if p[0] == NIZProtocol.dataEnd || p[1] == NIZProtocol.dataEnd {
+                Thread.sleep(forTimeInterval: streamSettle)
+                break
+            }
             guard p[1] == marker else { continue }
             let n = min(Int(p[2]), p.count - 3)
             bytes += p[3..<(3 + n)]
