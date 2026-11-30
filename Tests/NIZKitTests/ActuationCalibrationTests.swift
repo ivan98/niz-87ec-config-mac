@@ -76,6 +76,18 @@ final class ActuationCalibrationTests: XCTestCase {
         XCTAssertEqual(Array(c.rawTables[2][85...]), [0xFF, 0xFF, 0xFF, 0xFF, 0xFF]) // cells with no key
     }
 
+    func testTriggerModeFromTheThresholdTable() throws {
+        let replies = try fixture("l84-calibration-0") + fixture("l84-calibration-1") + fixture("l84-calibration-2")
+        var c = try l84(replies).0.readCalibration()
+        let m = KeyboardModel.l84
+        XCTAssertEqual(m.triggerMode(from: c), .highOrRapid(highPoint: 8))   // the phase 4 capture
+        c.thresholds = c.press.map { UInt8(max(5, Int($0) * 18 / 28)) }
+        XCTAssertEqual(m.triggerMode(from: c), .low(point: 18))
+        c.thresholds[3] &+= 1
+        XCTAssertEqual(m.triggerMode(from: c), .unknown)
+        XCTAssertEqual(KeyboardModel.x87ec.triggerMode(from: c), .unknown)
+    }
+
     func testCalibrationSwitchesScanningBackOnAfterTheCapture() throws {
         let (kb, ch) = try l84(try fixture("l84-version") + [ack(0xDA)])
         var phases: [CalibrationPhase] = []

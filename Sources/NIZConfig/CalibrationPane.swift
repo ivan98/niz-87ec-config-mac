@@ -24,6 +24,9 @@ struct CalibrationPane: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 480)
+                if table == .thresholds && board.fixedTriggerPoints != nil {
+                    TriggerModeBanner(model: model)
+                }
                 KeyboardView(selection: selected.map { [$0] } ?? []) { pos in
                     style(for: pos)
                 } onTap: { pos, _ in
@@ -94,7 +97,7 @@ struct CalibrationPane: View {
         case .baseline:
             return "Each key's resting level. The keyboard re-measures it slightly at every power-up. Orange: changed by the last capture."
         case .thresholds:
-            return "The fixed-trigger point per key, derived from the press calibration and the trigger mode (Fn + F8). Read-only."
+            return "The fixed-trigger point per key: press calibration × the mode's point ÷ 28 (high 8, low 18). Read-only; the keyboard rebuilds it when the mode or a calibration changes."
         }
     }
 

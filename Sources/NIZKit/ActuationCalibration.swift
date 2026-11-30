@@ -108,6 +108,33 @@ public enum CalibrationPhase: Sendable {
     case keysOn
 }
 
+/// The trigger mode (Fn + F8), as far as the calibration threshold table tells it. The mode
+/// itself cannot be read over USB.
+public enum TriggerModeGuess: Equatable, Sendable {
+    /// Every key fires at the fixed low point.
+    case low(point: Int)
+    /// Either the fixed high point for every key, or rapid trigger with per-key settings: the
+    /// firmware builds the same threshold table for both.
+    case highOrRapid(highPoint: Int)
+    /// The table matches neither.
+    case unknown
+}
+
+extension KeyboardModel {
+    /// The trigger mode the threshold table was built for: each threshold is
+    /// max(5, press calibration × point / 28) for the mode's fixed point.
+    public func triggerMode(from c: CalibrationTables) -> TriggerModeGuess {
+        guard let points = fixedTriggerPoints else { return .unknown }
+        func matches(_ v: Int) -> Bool {
+            let cells = zip(c.press, c.thresholds).filter { $0.0 != 0xFF }
+            return !cells.isEmpty && cells.allSatisfy { Int($0.1) == max(5, Int($0.0) * v / 28) }
+        }
+        if matches(points.low) { return .low(point: points.low) }
+        if matches(points.high) { return .highOrRapid(highPoint: points.high) }
+        return .unknown
+    }
+}
+
 public enum CalibrationCapture: Sendable {
     /// Every key fully released: captures the resting baseline of all keys.
     case released

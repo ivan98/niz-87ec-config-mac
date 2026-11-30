@@ -80,6 +80,9 @@ public struct KeyboardModel: Identifiable, Sendable {
     public let calibrationCells: [Int]?
     /// Live key travel (`CF`).
     public let supportsKeyTravel: Bool
+    /// Fixed trigger points (28ths of calibrated travel) the firmware uses in its high and low
+    /// trigger modes, if known. Used to tell the mode from the calibration threshold table.
+    public let fixedTriggerPoints: (high: Int, low: Int)?
 
     public let keys: [Key]
     /// Board size in key units.
@@ -99,7 +102,7 @@ public struct KeyboardModel: Identifiable, Sendable {
                 factoryLayers: [[UInt8]]? = nil, confirmsWriteStart: Bool = false,
                 supportsLighting: Bool = true, keyCodes: KeyCodeTable = .standard,
                 actuationLimits: [FirmwareActuationLimits] = [], calibrationCells: [Int]? = nil,
-                supportsKeyTravel: Bool = false) {
+                supportsKeyTravel: Bool = false, fixedTriggerPoints: (high: Int, low: Int)? = nil) {
         precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
         precondition(factoryLayers?.allSatisfy { $0.count == keyCount } ?? true, "\(id): factory layers must have keyCount codes")
         self.id = id
@@ -126,6 +129,7 @@ public struct KeyboardModel: Identifiable, Sendable {
         self.actuationLimits = actuationLimits
         self.calibrationCells = calibrationCells
         self.supportsKeyTravel = supportsKeyTravel
+        self.fixedTriggerPoints = fixedTriggerPoints
     }
 
     public var supportsActuation: Bool { !actuationLimits.isEmpty }

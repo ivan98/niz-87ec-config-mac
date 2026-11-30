@@ -56,7 +56,10 @@ extension KeyboardModel {
                            18, 19, 20, 21, 22, 23, 42, 43, 44, 45, 46, 47, 80, 78,
                            48, 49, 50, 51, 52, 53, 84, 54, 55, 56, 57, 58, 59, 66,
                            60, 61, 62, 63, 64, 65, 69, 70, 71, 68, 67],
-        supportsKeyTravel: true
+        supportsKeyTravel: true,
+        // S27 0x87d4 builds the fixed thresholds with v = 18 in low mode and v = 8 otherwise
+        // (high and rapid trigger alike).
+        fixedTriggerPoints: (high: 8, low: 18)
     )
 
     /// Function codes as the L84 firmware (V1.2.27) handles them, named after the L84 Windows

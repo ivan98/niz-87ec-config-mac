@@ -13,6 +13,9 @@ struct ActuationPane: View {
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 12) {
+                if board.fixedTriggerPoints != nil {
+                    TriggerModeBanner(model: model)
+                }
                 KeyboardView(selection: selection) { pos in
                     style(for: pos)
                 } onTap: { pos, flags in
@@ -22,7 +25,7 @@ struct ActuationPane: View {
                         selection = [pos]
                     }
                 }
-                Text("Each key shows its press point in 28ths of its travel; orange keys are not yet written. Click a key, or ⌘-click several, to edit and watch them. These settings only act in rapid-trigger mode (Fn + F8 cycles high → low → rapid trigger), which cannot be read over USB.")
+                Text("Each key shows its press point in 28ths of its travel; orange keys are not yet written. Click a key, or ⌘-click several, to edit and watch them. These settings only act in rapid-trigger mode.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
