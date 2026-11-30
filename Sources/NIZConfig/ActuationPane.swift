@@ -25,7 +25,7 @@ struct ActuationPane: View {
                         selection = [pos]
                     }
                 }
-                Text("Each key shows its press point in 28ths of its travel; orange keys are not yet written. Click a key, or ⌘-click several, to edit and watch them. These settings only act in rapid-trigger mode.")
+                Text(legend)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -58,7 +58,8 @@ struct ActuationPane: View {
                             TravelRow(name: board.keyCodes.name(board.defaultCode(forPosition: pos)),
                                       position: pos,
                                       travel: model.travel[pos],
-                                      setting: model.actuation.flatMap { pos <= $0.count ? $0[pos - 1] : nil })
+                                      setting: model.actuation.flatMap { pos <= $0.count ? $0[pos - 1] : nil },
+                                      mode: model.triggerMode)
                         }
                     }
                 }
@@ -76,8 +77,22 @@ struct ActuationPane: View {
         let keys = selection.sorted()
         let first = model.actuation.map { $0[keys[0] - 1] }
         let mixed = Set(keys.compactMap { model.actuation?[$0 - 1] }).count > 1
-        return GroupBox(keys.count == 1 ? "\(model.keyName(keys[0])) (key \(keys[0]))" : "\(keys.count) keys selected") {
+        let inactive: String? = {
+            switch model.triggerMode {
+            case .low(let p)?: return "Not in use now: the keyboard is in low trigger, where every key fires at \(p)/28. These values apply after Fn + F8 switches to rapid trigger."
+            case .highOrRapid(let p)?: return "In use only in rapid trigger. In high trigger every key fires at \(p)/28 instead."
+            default: return nil
+            }
+        }()
+        let target = keys.count == 1 ? "\(model.keyName(keys[0])) (key \(keys[0]))" : "\(keys.count) keys"
+        return GroupBox("Rapid-trigger settings: \(target)") {
             VStack(alignment: .leading, spacing: 10) {
+                if let inactive {
+                    Label(inactive, systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 row("Press point", value: first?.press, range: limits.press,
                     detail: { "\($0)/28 of travel, ≈\(mm($0)) mm" }) { v in model.setActuation(selection) { $0.press = v } }
                 row("Release limit", value: first?.release, range: limits.release,
@@ -91,6 +106,7 @@ struct ActuationPane: View {
                 Text("The mm values use the vendor tool's 0.1 mm scale and are approximate.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
+            .opacity(isLow ? 0.6 : 1)
             .padding(4)
         }
     }
@@ -109,6 +125,23 @@ struct ActuationPane: View {
                 Text("\(v)").monospacedDigit().frame(width: 24, alignment: .trailing)
             }
             Text(detail(v)).font(.caption).foregroundStyle(.secondary).padding(.leading, 100)
+        }
+    }
+
+    private var isLow: Bool {
+        if case .low? = model.triggerMode { return true }
+        return false
+    }
+
+    private var legend: String {
+        let base = "Orange keys are not yet written. Click a key, or ⌘-click several, to edit and watch them."
+        switch model.triggerMode {
+        case .low(let p)?:
+            return "Each key shows where it fires now: \(p)/28 of its travel in low trigger. " + base
+        case .highOrRapid(let p)?:
+            return "Each key shows \(p) / its own press point: where it fires in high trigger / in rapid trigger, in 28ths of its travel. " + base
+        default:
+            return "Each key shows its rapid-trigger press point in 28ths of its travel. " + base
         }
     }
 
@@ -135,7 +168,11 @@ struct ActuationPane: View {
         let name = board.keyCodes.label(board.defaultCode(forPosition: pos))
         var s = KeyCapStyle(title: name)
         if let a = model.actuation, pos <= a.count {
-            s.subtitle = "\(a[pos - 1].press)"
+            switch model.triggerMode {
+            case .low(let p)?: s.subtitle = "\(p)"
+            case .highOrRapid(let p)?: s.subtitle = "\(p) / \(a[pos - 1].press)"
+            default: s.subtitle = "\(a[pos - 1].press)"
+            }
             if let d = model.deviceActuation, pos <= d.count, d[pos - 1] != a[pos - 1] {
                 s.fill = Color.orange.opacity(0.35)   // not yet written
             }
@@ -153,6 +190,21 @@ private struct TravelRow: View {
     var position: Int
     var travel: Int?
     var setting: ActuationSetting?
+    var mode: TriggerModeGuess?
+
+    /// The fixed point every key fires at in the current mode, if it is a fixed mode.
+    private var fixedPoint: (value: Int, label: String)? {
+        switch mode {
+        case .low(let p)?: return (p, "fires at \(p) (low)")
+        case .highOrRapid(let p)?: return (p, "high: \(p)")
+        default: return nil
+        }
+    }
+
+    private var rapidDimmed: Bool {
+        if case .low? = mode { return true }
+        return false
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -169,17 +221,27 @@ private struct TravelRow: View {
                     Capsule().fill(Color.accentColor)
                         .frame(width: w * CGFloat(min(travel ?? 0, 28)) / 28)
                     if let s = setting {
-                        marker(at: s.press, in: w, color: .green)
-                        marker(at: s.release, in: w, color: .orange)
+                        marker(at: s.press, in: w, color: .green).opacity(rapidDimmed ? 0.3 : 1)
+                        marker(at: s.release, in: w, color: .orange).opacity(rapidDimmed ? 0.3 : 1)
+                    }
+                    if let f = fixedPoint {
+                        marker(at: UInt8(f.value), in: w, color: .blue)
                     }
                 }
             }
             .frame(height: 12)
             if let s = setting {
+                if let f = fixedPoint {
+                    Label(f.label, systemImage: "arrowtriangle.down.fill").foregroundStyle(.blue)
+                        .font(.caption)
+                }
                 HStack(spacing: 12) {
-                    Label("press \(s.press)", systemImage: "arrowtriangle.down.fill").foregroundStyle(.green)
-                    Label("release \(s.release)", systemImage: "arrowtriangle.up.fill").foregroundStyle(.orange)
-                    Text("sensitivity \(s.sensitivity)").foregroundStyle(.secondary)
+                    Group {
+                        Label("RT press \(s.press)", systemImage: "arrowtriangle.down.fill").foregroundStyle(.green)
+                        Label("RT release \(s.release)", systemImage: "arrowtriangle.up.fill").foregroundStyle(.orange)
+                        Text("RT sensitivity \(s.sensitivity)").foregroundStyle(.secondary)
+                    }
+                    .opacity(rapidDimmed ? 0.45 : 1)
                 }
                 .font(.caption)
                 .labelStyle(.titleAndIcon)

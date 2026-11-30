@@ -105,4 +105,9 @@ extension AppModel {
             self.notice = "Actuation written and verified."
         }
     }
+
+    /// The trigger mode as the keyboard's threshold table shows it, if read.
+    var triggerMode: TriggerModeGuess? {
+        calibration.map { board.triggerMode(from: $0) }
+    }
 }
