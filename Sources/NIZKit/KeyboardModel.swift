@@ -70,6 +70,8 @@ public struct KeyboardModel: Identifiable, Sendable {
     public let confirmsWriteStart: Bool
     /// Whether the board has per-key lighting the tool may read and write.
     public let supportsLighting: Bool
+    /// The key codes the board understands, with its names.
+    public let keyCodes: KeyCodeTable
 
     public let keys: [Key]
     /// Board size in key units.
@@ -87,7 +89,7 @@ public struct KeyboardModel: Identifiable, Sendable {
                 packetGap: TimeInterval, keys: [Key], width: Double, height: Double,
                 baseCode: @escaping @Sendable (Int) -> UInt8, fnLayer: [Int: UInt8],
                 factoryLayers: [[UInt8]]? = nil, confirmsWriteStart: Bool = false,
-                supportsLighting: Bool = true) {
+                supportsLighting: Bool = true, keyCodes: KeyCodeTable = .standard) {
         precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
         precondition(factoryLayers?.allSatisfy { $0.count == keyCount } ?? true, "\(id): factory layers must have keyCount codes")
         self.id = id
@@ -109,6 +111,7 @@ public struct KeyboardModel: Identifiable, Sendable {
         self.factoryLayers = factoryLayers
         self.confirmsWriteStart = confirmsWriteStart
         self.supportsLighting = supportsLighting
+        self.keyCodes = keyCodes
     }
 
     // MARK: - Registry

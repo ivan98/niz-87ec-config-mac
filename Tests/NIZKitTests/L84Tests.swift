@@ -116,3 +116,35 @@ final class L84Tests: XCTestCase {
         XCTAssertEqual(m.safetyWarnings(for: map).count, 2)
     }
 }
+
+final class KeyNameTests: XCTestCase {
+    func testX87ECKeepsTheStandardNames() {
+        let x = KeyboardModel.x87ec.keyCodes
+        XCTAssertEqual(x.all.map(\.code), KeyCodes.all.map(\.code).sorted())
+        for c in KeyCodes.all {
+            XCTAssertEqual(x.name(c.code), c.name)
+            XCTAssertEqual(x.label(c.code), c.label)
+        }
+    }
+
+    func testL84NamesItsOwnFunctionCodes() {
+        let l = KeyboardModel.l84.keyCodes
+        XCTAssertEqual(l.name(0xB0), "OLED On / Off")      // X87EC: Bluetooth Device 4
+        XCTAssertEqual(l.name(0x9A), "USB Report Rate (hold 3 s)") // X87EC: Fn Lock
+        XCTAssertEqual(l.name(0x9F), "Layer Cycle (M0 → M3)")
+        XCTAssertEqual(l.label(0xB6), "2.4G")
+        XCTAssertEqual(l.name(0x87), "Code 0x87")          // RGB lighting: removed on the non-RGB board
+        XCTAssertEqual(l.name(0x29), KeyCodes.name(0x29))  // ordinary keys unchanged
+    }
+
+    func testEveryCodeInTheL84FactoryKeymapHasAName() {
+        let m = KeyboardModel.l84
+        for layer in m.factoryKeymap.layers {
+            for case .keys(let codes) in layer {
+                for c in codes {
+                    XCTAssertNotNil(m.keyCodes.info(c), String(format: "code %02X has no L84 name", c))
+                }
+            }
+        }
+    }
+}

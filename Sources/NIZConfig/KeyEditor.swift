@@ -34,7 +34,7 @@ struct KeyEditor: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Physical key", value: KeyCodes.name(board.defaultCode(forPosition: position)))
+                LabeledContent("Physical key", value: board.keyCodes.name(board.defaultCode(forPosition: position)))
                 LabeledContent("Position", value: "\(position)")
                 Picker("Action", selection: kind) {
                     ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }

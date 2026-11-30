@@ -19,7 +19,7 @@ struct LightingPane: View {
             VStack(alignment: .leading, spacing: 12) {
                 KeyboardView(selection: selection) { pos in
                     let c = model.lighting[pos - 1]
-                    return KeyCapStyle(title: KeyCodes.label(board.defaultCode(forPosition: pos)),
+                    return KeyCapStyle(title: board.keyCodes.label(board.defaultCode(forPosition: pos)),
                                        fill: c == .off ? Color.black.opacity(0.75) : c.color)
                 } onTap: { pos, flags in
                     if flags.contains(.option) {
@@ -89,7 +89,7 @@ struct StatsPane: View {
                 KeyboardView(selection: []) { pos in
                     let n = counts[pos - 1]
                     let t = n == 0 ? 0 : log(Double(n) + 1) / log(maxCount + 1)
-                    return KeyCapStyle(title: KeyCodes.label(board.defaultCode(forPosition: pos)),
+                    return KeyCapStyle(title: board.keyCodes.label(board.defaultCode(forPosition: pos)),
                                        subtitle: n.formatted(.number.notation(.compactName)),
                                        fill: heat(t))
                 } onTap: { _, _ in }
@@ -106,7 +106,7 @@ struct StatsPane: View {
                 Section("Most used") {
                     ForEach(counts.enumerated().sorted { $0.element > $1.element }.prefix(25), id: \.offset) { i, n in
                         HStack {
-                            Text(KeyCodes.name(board.defaultCode(forPosition: i + 1)))
+                            Text(board.keyCodes.name(board.defaultCode(forPosition: i + 1)))
                             Spacer()
                             Text(n.formatted()).monospacedDigit().foregroundStyle(.secondary)
                         }

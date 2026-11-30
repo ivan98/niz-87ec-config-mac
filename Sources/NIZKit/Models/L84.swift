@@ -39,7 +39,37 @@ extension KeyboardModel {
         fnLayer: [:],
         factoryLayers: (0..<3).flatMap { _ in [l84Factory[0], l84Factory[1], l84Factory[1]] },
         confirmsWriteStart: true,
-        supportsLighting: false
+        supportsLighting: false,
+        keyCodes: l84KeyCodes
+    )
+
+    /// Function codes as the L84 firmware (V1.2.27) handles them, named after the L84 Windows
+    /// tool where it has a name. The non-RGB board ignores the RGB lighting codes, so they are
+    /// removed; 0x90/0x91 set the indicator-light brightness.
+    private static let l84KeyCodes = KeyCodeTable(
+        overriding: [
+            .named(0x90, "Indicator Brightness −", "Ind−"),
+            .named(0x91, "Indicator Brightness +", "Ind+"),
+            .named(0x95, "Trigger Mode (high / low / rapid)", "Trig"),
+            .named(0x97, "Numpad Overlay Lock", "NumOv"),
+            .named(0x9A, "USB Report Rate (hold 3 s)", "Poll"),
+            .named(0x9F, "Layer Cycle (M0 → M3)", "Layer"),
+            .named(0xA6, "Fn2", "Fn2"),
+            .named(0xA8, "Wireless Slot 1", "BT1"),
+            .named(0xA9, "Wireless Slot 2", "BT2"),
+            .named(0xAA, "Wireless Slot 3", "BT3"),
+            .named(0xB0, "OLED On / Off", "OLED"),
+            .named(0xB1, "Swap Backspace / \\ (hold 3 s)", "⌫⇄\\"),
+            .named(0xB2, "Auto Power-off Time (hold 5 s)", "PwrOff"),
+            .named(0xB3, "Left Space Disable (hold 3 s)", "LSpOff"),
+            .named(0xB4, "Wireless Slot 4", "BT4"),
+            .named(0xB5, "Wireless Slot 5", "BT5"),
+            .named(0xB6, "2.4 GHz Receiver", "2.4G"),
+            .named(0xC6, "Cursor Accelerate (hold)", "MAcc", .mouse),
+            .named(0xCB, "Keypad 00", "KP00", .keyboard),
+            .named(0xCF, "Mac Fn / Globe (Mac mode)", "🌐"),
+        ],
+        removing: [0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8E, 0x8F, 0x92, 0x93, 0x94]
     )
 
     /// Factory base and Fn codes per position, from the default table in

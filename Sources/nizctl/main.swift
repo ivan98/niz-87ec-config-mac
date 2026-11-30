@@ -13,8 +13,9 @@ usage: nizctl <command>
   restore-keys <file.json> write only the keymap
   restore-lights <file.json> write only the lighting
 
-Keymaps are written to the programmable bank; Fn + Pause switches the keyboard
-between that and its factory layout. Reads show whichever one is active.
+Keymaps are written to the keyboard's programmable layers. X87EC: the programmable
+bank (Fn + Pause switches to it); reads show whichever bank is active. L84: M1-M3
+(Fn + Del cycles M0 -> M1 -> M2 -> M3); all nine tables are written.
 """
 
 struct Profile: Codable {
@@ -23,17 +24,17 @@ struct Profile: Codable {
     var lighting: [RGB]?
 }
 
-func describe(_ action: KeyAction) -> String {
+func describe(_ action: KeyAction, _ names: KeyCodeTable) -> String {
     switch action {
     case .none: return "—"
-    case .keys(let k): return k.map(KeyCodes.name).joined(separator: " + ")
-    case .repeating(let i, let k): return "repeat \(k.map(KeyCodes.name).joined(separator: " + ")) every \(i) ms"
-    case .macro(let m): return "macro[\(m.mode.rawValue) x\(m.cycles)] " + m.steps.map { KeyCodes.label($0.code) }.joined(separator: " ")
+    case .keys(let k): return k.map(names.name).joined(separator: " + ")
+    case .repeating(let i, let k): return "repeat \(k.map(names.name).joined(separator: " + ")) every \(i) ms"
+    case .macro(let m): return "macro[\(m.mode.rawValue) x\(m.cycles)] " + m.steps.map { names.label($0.code) }.joined(separator: " ")
     }
 }
 
 func label(_ pos: Int, _ model: KeyboardModel) -> String {
-    KeyCodes.label(model.defaultCode(forPosition: pos))
+    model.keyCodes.label(model.defaultCode(forPosition: pos))
 }
 
 func run() throws {
@@ -53,7 +54,7 @@ func run() throws {
         for (li, layer) in map.layers.enumerated() where only == nil || only == li + 1 {
             print("== layer \(li + 1)")
             for (ki, action) in layer.enumerated() where action != .none {
-                print(String(format: "%3d %-6@ %@", ki + 1, label(ki + 1, kb.model), describe(action)))
+                print(String(format: "%3d %-6@ %@", ki + 1, label(ki + 1, kb.model), describe(action, kb.model.keyCodes)))
             }
         }
     case "counters":
@@ -81,7 +82,7 @@ func run() throws {
         if cmd != "restore-lights" {
             for w in kb.model.safetyWarnings(for: profile.keymap) { print("warning:", w) }
             try kb.writeKeymap(profile.keymap)
-            print("wrote keymap (\(kb.model.firmwareLayerCount) layers) to the programmable bank")
+            print("wrote keymap (\(kb.model.firmwareLayerCount) layers)")
         }
         if cmd != "restore-keys", let lighting = profile.lighting {
             try kb.writeLighting(lighting)

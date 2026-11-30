@@ -15,13 +15,13 @@ struct KeyPicker: View {
         case keyboard = "Keyboard", extra = "Numpad & more", media = "Media", mouse = "Mouse", function = "Functions"
         var id: String { rawValue }
 
-        var codes: [UInt8] {
+        func codes(_ names: KeyCodeTable) -> [UInt8] {
             switch self {
             case .keyboard: return []
-            case .extra: return [72, 0xCC] + Array(91...107) + KeyCodes.codes(in: .power).map(\.code)
-            case .media: return KeyCodes.codes(in: .media).map(\.code)
-            case .mouse: return KeyCodes.codes(in: .mouse).map(\.code)
-            case .function: return KeyCodes.codes(in: .function).map(\.code)
+            case .extra: return ([72, 0xCC] + Array(91...107)).filter { names.info($0) != nil } + names.codes(in: .power).map(\.code)
+            case .media: return names.codes(in: .media).map(\.code)
+            case .mouse: return names.codes(in: .mouse).map(\.code)
+            case .function: return names.codes(in: .function).map(\.code)
             }
         }
     }
@@ -52,7 +52,7 @@ struct KeyPicker: View {
                 if tab == .keyboard {
                     KeyboardView(selection: []) { pos in
                         let code = board.defaultCode(forPosition: pos)
-                        return KeyCapStyle(title: KeyCodes.label(code), highlighted: selected.contains(code))
+                        return KeyCapStyle(title: board.keyCodes.label(code), highlighted: selected.contains(code))
                     } onTap: { pos, _ in
                         pick(board.defaultCode(forPosition: pos))
                     }
@@ -60,10 +60,10 @@ struct KeyPicker: View {
                     Text("Click the key you want. Right Win, the keypad, media and functions are in the other tabs.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
-                    grid(tab.codes)
+                    grid(tab.codes(board.keyCodes))
                 }
             } else {
-                let results = KeyCodes.all.filter {
+                let results = board.keyCodes.all.filter {
                     $0.name.localizedCaseInsensitiveContains(query) || $0.label.localizedCaseInsensitiveContains(query)
                 }
                 if results.isEmpty {
@@ -94,13 +94,14 @@ private struct KeyTile: View {
     let code: UInt8
     let selected: Bool
     let action: () -> Void
+    @Environment(\.keyboardModel) private var board
     @State private var hover = false
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                Text(KeyCodes.label(code)).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                Text(KeyCodes.name(code)).font(.caption2).foregroundStyle(.secondary)
+                Text(board.keyCodes.label(code)).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                Text(board.keyCodes.name(code)).font(.caption2).foregroundStyle(.secondary)
                     .lineLimit(2).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -143,13 +144,14 @@ struct KeyPickerButton<Label: View>: View {
 struct KeyChip: View {
     let code: UInt8?
     var prominent = false
+    @Environment(\.keyboardModel) private var board
 
     var body: some View {
         HStack(spacing: 6) {
             if let code {
-                Text(KeyCodes.label(code)).fontWeight(.semibold)
-                if KeyCodes.label(code) != KeyCodes.name(code) {
-                    Text(KeyCodes.name(code)).foregroundStyle(.secondary).lineLimit(1)
+                Text(board.keyCodes.label(code)).fontWeight(.semibold)
+                if board.keyCodes.label(code) != board.keyCodes.name(code) {
+                    Text(board.keyCodes.name(code)).foregroundStyle(.secondary).lineLimit(1)
                 }
             } else {
                 Image(systemName: "plus")
@@ -174,6 +176,7 @@ struct KeyChip: View {
 struct ComboEditor: View {
     @Binding var codes: [UInt8]
     var limit = 6
+    @Environment(\.keyboardModel) private var board
 
     private static let modifiers: [(code: UInt8, title: String)] = [
         (67, "⌃ Ctrl"), (55, "⇧ Shift"), (69, "⌥ Alt"), (68, "⌘ Win"),
@@ -240,7 +243,7 @@ struct ComboEditor: View {
             }
 
             if !codes.isEmpty {
-                Text("Sends: " + (mods + keys).map(KeyCodes.name).joined(separator: " + "))
+                Text("Sends: " + (mods + keys).map(board.keyCodes.name).joined(separator: " + "))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum KeyCategory: String, CaseIterable, Codable, Identifiable {
+public enum KeyCategory: String, CaseIterable, Codable, Identifiable, Sendable {
     case keyboard, media, mouse, function, power
     public var id: String { rawValue }
     public var title: String {
@@ -14,7 +14,7 @@ public enum KeyCategory: String, CaseIterable, Codable, Identifiable {
     }
 }
 
-public struct KeyCode: Identifiable, Hashable {
+public struct KeyCode: Identifiable, Hashable, Sendable {
     public let code: UInt8
     public let name: String
     /// Short text for a keycap.

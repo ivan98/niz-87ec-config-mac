@@ -67,11 +67,11 @@ struct KeymapPane: View {
         // The keymap and the drawn board can differ for a moment when another board connects.
         guard inRange(model.keymap, layer, pos) else { return KeyCapStyle(title: "", dimmed: true) }
         let action = model.keymap.layers[layer][pos - 1]
-        let physical = KeyCodes.label(board.defaultCode(forPosition: pos))
+        let physical = board.keyCodes.label(board.defaultCode(forPosition: pos))
         let factoryMap = board.factoryKeymap
         let factory = inRange(factoryMap, layer, pos) ? factoryMap.layers[layer][pos - 1] : .none
         let changedFromDevice = model.deviceKeymap.map { inRange($0, layer, pos) && $0.layers[layer][pos - 1] != action } ?? false
-        var s = KeyCapStyle(title: action.shortLabel ?? physical)
+        var s = KeyCapStyle(title: action.shortLabel(board.keyCodes) ?? physical)
         if action == .none {
             s.title = physical
             s.dimmed = true
@@ -105,11 +105,11 @@ private struct Legend: View {
 }
 
 extension KeyAction {
-    var shortLabel: String? {
+    func shortLabel(_ names: KeyCodeTable) -> String? {
         switch self {
         case .none: return nil
-        case .keys(let codes): return codes.map(KeyCodes.label).joined(separator: "+")
-        case .repeating(_, let codes): return "⟳" + codes.map(KeyCodes.label).joined(separator: "+")
+        case .keys(let codes): return codes.map(names.label).joined(separator: "+")
+        case .repeating(_, let codes): return "⟳" + codes.map(names.label).joined(separator: "+")
         case .macro: return "Macro"
         }
     }
