@@ -8,7 +8,7 @@ usage: nizctl <command>
   keys [layer]             print the key table (all layers, or one 1-based layer)
   counters                 print keystroke counters, most-used first
   lights                   print per-key backlight colours
-  backup <file.json>       save keymap + lighting to a JSON profile
+  backup <file.json>       save keymap + lighting (if the model has it) to a JSON profile
   restore <file.json>      write a JSON profile's keymap and lighting
   restore-keys <file.json> write only the keymap
   restore-lights <file.json> write only the lighting
@@ -69,7 +69,8 @@ func run() throws {
         }
     case "backup":
         guard let path = args.first else { print(usage); return }
-        let profile = Profile(firmware: try kb.firmwareVersion(), keymap: try kb.readKeymap(), lighting: try kb.readLighting())
+        let profile = Profile(firmware: try kb.firmwareVersion(), keymap: try kb.readKeymap(),
+                              lighting: kb.model.supportsLighting ? try kb.readLighting() : nil)
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try enc.encode(profile).write(to: URL(fileURLWithPath: path))
