@@ -20,7 +20,9 @@ public enum NIZError: Error, LocalizedError {
         case .unsupportedFeature(let what):
             return "This keyboard model does not support \(what)."
         case .macMode(let name):
-            return "\(name) is in Mac mode, which hides the configuration interface. Press Fn + Left Alt (hold it for 3 s on some models), then unplug and replug the USB cable."
+            let steps = KeyboardModel.modeSwitchSteps(macModeProduct: name)
+                .map { $0.replacingOccurrences(of: "**", with: "") }
+            return "\(name) is in Mac mode, which hides the configuration interface. " + steps.joined(separator: " ")
         case .openFailed(let r):
             return String(format: "Could not open the keyboard (IOReturn 0x%08x).", r)
         case .sendFailed(let r):

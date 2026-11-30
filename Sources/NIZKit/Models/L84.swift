@@ -59,7 +59,9 @@ extension KeyboardModel {
         supportsKeyTravel: true,
         // S27 0x87d4 builds the fixed thresholds with v = 18 in low mode and v = 8 otherwise
         // (high and rapid trigger alike).
-        fixedTriggerPoints: (high: 8, low: 18)
+        fixedTriggerPoints: (high: 8, low: 18),
+        // The L84 re-enumerates by itself when the mode changes; no replug is needed.
+        modeSwitchSteps: ["Hold **Fn** and **Left Alt** together until the keyboard switches to Windows mode (about 3 seconds). It reconnects by itself."]
     )
 
     /// Function codes as the L84 firmware (V1.2.27) handles them, named after the L84 Windows

@@ -148,3 +148,14 @@ final class KeyNameTests: XCTestCase {
         }
     }
 }
+
+final class ModeSwitchTests: XCTestCase {
+    func testMacModeStepsFollowTheBoard() {
+        XCTAssertEqual(KeyboardModel.modeSwitchSteps(macModeProduct: "L84EC").count, 1)   // no replug
+        XCTAssertEqual(KeyboardModel.modeSwitchSteps(macModeProduct: "X87EC-RGB"), KeyboardModel.replugModeSwitchSteps)
+        XCTAssertEqual(KeyboardModel.modeSwitchSteps(macModeProduct: "Something"), KeyboardModel.replugModeSwitchSteps)
+        let msg = NIZError.macMode("L84EC").errorDescription ?? ""
+        XCTAssertFalse(msg.contains("unplug"))
+        XCTAssertFalse(msg.contains("**"))
+    }
+}

@@ -51,6 +51,14 @@ public struct KeyboardModel: Identifiable, Sendable {
     public let productIDs: Set<Int>
     /// Product-name prefixes that identify the board when it enumerates in Mac mode.
     public let macModeProductPrefixes: [String]
+    /// How to switch the board from Mac mode to Windows mode, one step per entry (Markdown).
+    public let modeSwitchSteps: [String]
+
+    /// Steps for a board whose mode change only takes effect after re-enumeration (the X87EC).
+    public static let replugModeSwitchSteps = [
+        "Hold **Fn** and press **Left Alt** (third key from the left on the bottom row).",
+        "Unplug the USB cable and plug it back in.",
+    ]
 
     public let keyCount: Int
     /// Layers the firmware stores and expects in a full write.
@@ -102,7 +110,8 @@ public struct KeyboardModel: Identifiable, Sendable {
                 factoryLayers: [[UInt8]]? = nil, confirmsWriteStart: Bool = false,
                 supportsLighting: Bool = true, keyCodes: KeyCodeTable = .standard,
                 actuationLimits: [FirmwareActuationLimits] = [], calibrationCells: [Int]? = nil,
-                supportsKeyTravel: Bool = false, fixedTriggerPoints: (high: Int, low: Int)? = nil) {
+                supportsKeyTravel: Bool = false, fixedTriggerPoints: (high: Int, low: Int)? = nil,
+                modeSwitchSteps: [String] = KeyboardModel.replugModeSwitchSteps) {
         precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
         precondition(factoryLayers?.allSatisfy { $0.count == keyCount } ?? true, "\(id): factory layers must have keyCount codes")
         self.id = id
@@ -130,6 +139,7 @@ public struct KeyboardModel: Identifiable, Sendable {
         self.calibrationCells = calibrationCells
         self.supportsKeyTravel = supportsKeyTravel
         self.fixedTriggerPoints = fixedTriggerPoints
+        self.modeSwitchSteps = modeSwitchSteps
     }
 
     public var supportsActuation: Bool { !actuationLimits.isEmpty }
@@ -160,6 +170,16 @@ public struct KeyboardModel: Identifiable, Sendable {
 
     public static var allProductIDs: Set<Int> {
         all.reduce(into: Set<Int>()) { $0.formUnion($1.productIDs) }
+    }
+
+    /// The model whose Mac-mode product name starts with one of its prefixes, if any.
+    public static func matching(macModeProduct name: String) -> KeyboardModel? {
+        all.first { $0.macModeProductPrefixes.contains(where: name.hasPrefix) }
+    }
+
+    /// How to leave Mac mode for a board seen in Mac mode as `name` (the replug steps if unknown).
+    public static func modeSwitchSteps(macModeProduct name: String) -> [String] {
+        matching(macModeProduct: name)?.modeSwitchSteps ?? replugModeSwitchSteps
     }
 
     /// The model for a configuration-interface product ID, or nil if it is not supported.

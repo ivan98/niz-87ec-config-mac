@@ -191,10 +191,11 @@ struct MacModeHelp: View {
             Text("\(product) is in Mac mode").font(.title2.bold())
             Text("In Mac mode the keyboard pretends to be an Apple keyboard and hides its configuration interface.")
                 .foregroundStyle(.secondary)
+            let steps = KeyboardModel.modeSwitchSteps(macModeProduct: product) + ["This window connects automatically."]
             VStack(alignment: .leading, spacing: 8) {
-                Label("Hold **Fn** and press **Left Alt** (third key from the left on the bottom row). Some models need both held for 3 seconds.", systemImage: "1.circle")
-                Label("Unplug the USB cable and plug it back in.", systemImage: "2.circle")
-                Label("This window connects automatically.", systemImage: "3.circle")
+                ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                    Label { Text(LocalizedStringKey(step)) } icon: { Image(systemName: "\(i + 1).circle") }
+                }
             }
             .padding()
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
