@@ -31,7 +31,7 @@ struct NIZConfigApp: App {
 }
 
 enum Tab: String, CaseIterable, Identifiable {
-    case keys = "Keys", lighting = "Lighting", actuation = "Actuation", stats = "Stats"
+    case keys = "Keys", lighting = "Lighting", actuation = "Actuation", calibration = "Calibration", stats = "Stats"
     var id: String { rawValue }
 }
 
@@ -45,6 +45,7 @@ struct ContentView: View {
         switch t {
         case .lighting: return board.supportsLighting
         case .actuation: return board.supportsActuation || board.supportsKeyTravel
+        case .calibration: return board.supportsCalibration
         default: return true
         }
     }
@@ -61,6 +62,8 @@ struct ContentView: View {
                 case .lighting: LightingPane(model: model)
                 case .actuation where !(board.supportsActuation || board.supportsKeyTravel): KeymapPane(model: model)
                 case .actuation: ActuationPane(model: model)
+                case .calibration where !board.supportsCalibration: KeymapPane(model: model)
+                case .calibration: CalibrationPane(model: model)
                 case .stats: StatsPane(model: model)
                 }
             }
@@ -76,7 +79,7 @@ struct ContentView: View {
                     ForEach(Tab.allCases.filter(isShown)) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 340)
+                .frame(width: 440)
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { model.readAll() } label: { Label("Read", systemImage: "arrow.down.circle") }
@@ -103,6 +106,9 @@ struct ContentView: View {
                     Button { model.writeActuation() } label: { Label("Write Actuation", systemImage: "square.and.arrow.down.on.square") }
                         .help(model.actuationProblems.first ?? "Write the actuation settings to the keyboard")
                         .disabled(!model.isConnected || model.busy != nil || !model.actuationDirty || !model.actuationProblems.isEmpty)
+                case .calibration:
+                    Button { model.readCalibration() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                        .disabled(!model.isConnected || model.busy != nil)
                 case .stats:
                     Button { model.readCounters() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                         .disabled(!model.isConnected || model.busy != nil)

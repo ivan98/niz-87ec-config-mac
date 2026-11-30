@@ -96,6 +96,18 @@ public struct CalibrationTables: Equatable, Sendable {
     public var rawTables: [[UInt8]]
 }
 
+/// Where a capture is, for the user's instructions.
+public enum CalibrationPhase: Sendable {
+    /// Keys no longer reach the computer: the user can press them now.
+    case keysOff
+    /// The keyboard is measuring.
+    case measuring
+    /// The measurement is stored: the user can release the keys now.
+    case measured
+    /// Keys work again.
+    case keysOn
+}
+
 public enum CalibrationCapture: Sendable {
     /// Every key fully released: captures the resting baseline of all keys.
     case released
@@ -200,13 +212,16 @@ extension NIZKeyboard {
         return ((1...15).flatMap { rows[$0]! }, reference)
     }
 
-    /// Runs a calibration capture. The keyboard stops scanning keys for the capture (about
-    /// 1.5 s), rewrites its calibration flash page and acknowledges. Key scanning is always
-    /// switched back on afterwards, also when the capture fails.
+    /// Runs a calibration capture. Key scanning is switched off first, so keys pressed for the
+    /// capture never reach the computer; after `holdTime` the keyboard measures (about 1.5 s),
+    /// rewrites its calibration flash page and acknowledges; after `releaseTime` more, scanning
+    /// is switched back on. Scanning is always switched back on, also when the capture fails.
+    /// `phase` (called on the calling thread) tells the user when to press and release.
     ///
     /// A pressed capture replaces the stored value of every key held deep enough, and a half
     /// press stores a lower value. The factory values cannot be written back.
-    public func calibrate(_ capture: CalibrationCapture) throws {
+    public func calibrate(_ capture: CalibrationCapture, holdTime: TimeInterval = 0, releaseTime: TimeInterval = 0,
+                          phase: ((CalibrationPhase) -> Void)? = nil) throws {
         guard model.supportsCalibration else { throw NIZError.unsupportedFeature("calibration") }
         let (op, ack): (UInt8, UInt8) = capture == .released
             ? (NIZProtocol.captureReleased, 0xDA) : (NIZProtocol.capturePressed, 0xDE)
@@ -217,8 +232,12 @@ extension NIZKeyboard {
             // Switch scanning back on whatever happened; the keys stay dead until then.
             try? link.send([0x00, NIZProtocol.scanGate, 0x01] + [UInt8](repeating: 0, count: 61))
             Thread.sleep(forTimeInterval: 0.2)
+            phase?(.keysOn)
         }
         Thread.sleep(forTimeInterval: 0.2)
+        phase?(.keysOff)
+        Thread.sleep(forTimeInterval: holdTime)
+        phase?(.measuring)
         try link.send(NIZProtocol.command(op))
         let deadline = Date().addingTimeInterval(captureTimeout)
         var acknowledged = false
@@ -229,6 +248,8 @@ extension NIZKeyboard {
         }
         guard acknowledged else { throw NIZError.timeout("calibration capture") }
         Thread.sleep(forTimeInterval: 1.0)   // the firmware finishes after the acknowledgement
+        phase?(.measured)
+        Thread.sleep(forTimeInterval: releaseTime)
     }
 
     // MARK: - Key travel

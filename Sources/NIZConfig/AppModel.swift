@@ -37,6 +37,13 @@ final class AppModel {
     var liveTravelOn = false
     /// Deepest travel seen per position since the board connected (for press-point warnings).
     var travelMax: [Int: Int] = [:]
+    /// Calibration tables, and the tables before the last capture (to show what changed).
+    var calibration: CalibrationTables?
+    var previousCalibration: CalibrationTables?
+    /// Phase of the running capture, for the user's instructions; nil when none runs.
+    var calibrationPhase: CalibrationPhase?
+    /// Which capture produced `previousCalibration` → `calibration`.
+    var lastCapture: CalibrationCapture?
     var busy: String?
     var progress: Double?
     var lastError: String?
@@ -107,8 +114,9 @@ final class AppModel {
             let light = kb.model.supportsLighting ? try kb.readLighting() : nil
             let counts = try kb.readCounters()
             let act = kb.model.supportsActuation ? try kb.readActuation() : nil
-            return (version, map, light, counts, act)
-        } done: { (result: (String, Keymap, [RGB]?, [UInt32], [ActuationSetting]?)) in
+            let cal = kb.model.supportsCalibration ? try kb.readCalibration() : nil
+            return (version, map, light, counts, act, cal)
+        } done: { (result: (String, Keymap, [RGB]?, [UInt32], [ActuationSetting]?, CalibrationTables?)) in
             self.firmware = result.0
             self.deviceKeymap = result.1
             self.keymap = result.1
@@ -117,6 +125,7 @@ final class AppModel {
             self.counters = result.3
             self.deviceActuation = result.4
             self.actuation = result.4
+            self.calibration = result.5
         }
     }
 
@@ -257,6 +266,8 @@ final class AppModel {
                         self.actuation = nil
                         self.deviceActuation = nil
                         self.travelMax = [:]
+                        self.calibration = nil
+                        self.previousCalibration = nil
                         self.stopLiveTravel()
                     }
                     self.connection = .connected(kb.info)

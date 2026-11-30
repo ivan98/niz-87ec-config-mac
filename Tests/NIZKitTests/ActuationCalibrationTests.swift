@@ -78,8 +78,13 @@ final class ActuationCalibrationTests: XCTestCase {
 
     func testCalibrationSwitchesScanningBackOnAfterTheCapture() throws {
         let (kb, ch) = try l84(try fixture("l84-version") + [ack(0xDA)])
-        try kb.calibrate(.released)
+        var phases: [CalibrationPhase] = []
+        var opsAtPhase: [Int] = []
+        try kb.calibrate(.released) { phases.append($0); opsAtPhase.append(ch.sent.count) }
         XCTAssertEqual(ch.sent.map { Array($0[1...2]) }, [[0xF9, 0], [0xD9, 0], [0xDB, 0], [0xD9, 1]])
+        XCTAssertEqual(phases, [.keysOff, .measuring, .measured, .keysOn])
+        // Keys are off (D9 00 sent) before the user is told to press, and back on only after release.
+        XCTAssertEqual(opsAtPhase, [2, 2, 3, 4])
     }
 
     func testCalibrationSwitchesScanningBackOnEvenWithoutAnAcknowledgement() throws {
