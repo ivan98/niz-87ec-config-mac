@@ -17,27 +17,24 @@ struct CalibrationPane: View {
 
     var body: some View {
         HSplitView {
-            VStack(alignment: .leading, spacing: 12) {
+            KeyboardStage(model: model, showsBanner: table == .thresholds) {
                 Picker("Table", selection: $table) {
                     ForEach(CalTable.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 480)
-                if table == .thresholds && board.fixedTriggerPoints != nil {
-                    TriggerModeBanner(model: model)
-                }
+            } keyboard: {
                 KeyboardView(selection: selected.map { [$0] } ?? []) { pos in
                     style(for: pos)
                 } onTap: { pos, _ in
                     selected = pos
                 }
+            } footer: {
                 Text(explanation)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            .padding()
-            .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -74,7 +71,7 @@ struct CalibrationPane: View {
                 }
                 .padding()
             }
-            .frame(minWidth: 300, idealWidth: 340, maxWidth: 420, maxHeight: .infinity)
+            .inspectorColumn()
         }
         .confirmationDialog("Run a release calibration?", isPresented: $confirmRelease) {
             Button("Calibrate") {

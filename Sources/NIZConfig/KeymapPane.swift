@@ -15,8 +15,7 @@ struct KeymapPane: View {
 
     var body: some View {
         HSplitView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
+            KeyboardStage(model: model) {
                     Picker("Layer", selection: $tab) {
                         ForEach(Array(board.fixedLayers.enumerated()), id: \.offset) { i, fixed in
                             Text(fixed.name).tag(LayerTab.fixed(i))
@@ -29,8 +28,7 @@ struct KeymapPane: View {
                     .labelsHidden()
                     .onChange(of: board.id) { _, _ in tab = .editable(0) }
                     .frame(maxWidth: max(240, CGFloat(board.fixedLayers.count + board.layerNames.count) * 72))
-                    Spacer(minLength: 0)
-                }
+            } keyboard: {
                 switch tab {
                 case .fixed(let i) where board.fixedLayers.indices.contains(i):
                     let fixed = board.fixedLayers[i]
@@ -39,6 +37,18 @@ struct KeymapPane: View {
                     } onTap: { pos, _ in
                         selected = pos
                     }
+                default:
+                    let layer = editableLayer
+                    KeyboardView(selection: selected.map { [$0] } ?? []) { pos in
+                        style(for: pos, layer: layer)
+                    } onTap: { pos, _ in
+                        selected = pos
+                    }
+                }
+            } footer: {
+                switch tab {
+                case .fixed(let i) where board.fixedLayers.indices.contains(i):
+                    let fixed = board.fixedLayers[i]
                     Group {
                         switch fixed.role {
                         case .base: Text("\(fixed.name) is read-only. Click a key to see what it sends.")
@@ -54,11 +64,6 @@ struct KeymapPane: View {
                     }
                 default:
                     let layer = editableLayer
-                    KeyboardView(selection: selected.map { [$0] } ?? []) { pos in
-                        style(for: pos, layer: layer)
-                    } onTap: { pos, _ in
-                        selected = pos
-                    }
                     HStack(alignment: .firstTextBaseline) {
                         Group {
                             switch board.layerRole(layer) {
@@ -77,8 +82,6 @@ struct KeymapPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding()
-            .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
 
             Group {
                 if let pos = selected {
@@ -93,7 +96,7 @@ struct KeymapPane: View {
                     ContentUnavailableView("No key selected", systemImage: "keyboard")
                 }
             }
-            .frame(minWidth: 300, idealWidth: 340, maxWidth: 420, maxHeight: .infinity)
+            .inspectorColumn()
         }
     }
 

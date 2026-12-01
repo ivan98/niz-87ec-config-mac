@@ -16,7 +16,7 @@ struct LightingPane: View {
 
     var body: some View {
         HSplitView {
-            VStack(alignment: .leading, spacing: 12) {
+            KeyboardStage(model: model) {
                 KeyboardView(selection: selection) { pos in
                     let c = model.lighting[pos - 1]
                     return KeyCapStyle(title: board.keyCodes.label(board.defaultCode(forPosition: pos)),
@@ -30,12 +30,11 @@ struct LightingPane: View {
                         selection = [pos]
                     }
                 }
+            } footer: {
                 Text("Click to select, ⌘- or ⇧-click to add keys, ⌥-click to pick up a key's colour. These colours are the keyboard's custom backlight (Fn + ` toggles it on a stock layout).")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            .padding()
-            .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
 
             Form {
                 Section("Colour") {
@@ -67,7 +66,7 @@ struct LightingPane: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(minWidth: 260, idealWidth: 300, maxWidth: 380, maxHeight: .infinity)
+            .inspectorColumn()
         }
     }
 
@@ -85,7 +84,7 @@ struct StatsPane: View {
         let maxCount = Double(counts.max() ?? 1)
         let total = counts.reduce(0) { $0 + UInt64($1) }
         HSplitView {
-            VStack(alignment: .leading, spacing: 12) {
+            KeyboardStage(model: model) {
                 KeyboardView(selection: []) { pos in
                     let n = counts[pos - 1]
                     let t = n == 0 ? 0 : log(Double(n) + 1) / log(maxCount + 1)
@@ -93,11 +92,10 @@ struct StatsPane: View {
                                        subtitle: n.formatted(.number.notation(.compactName)),
                                        fill: heat(t))
                 } onTap: { _, _ in }
+            } footer: {
                 Text("Lifetime keystrokes per physical key, stored in the keyboard.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            .padding()
-            .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
 
             List {
                 Section("Total") {
@@ -113,7 +111,7 @@ struct StatsPane: View {
                     }
                 }
             }
-            .frame(minWidth: 240, idealWidth: 280, maxWidth: 360, maxHeight: .infinity)
+            .inspectorColumn()
         }
     }
 

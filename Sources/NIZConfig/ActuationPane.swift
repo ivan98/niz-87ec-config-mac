@@ -12,10 +12,7 @@ struct ActuationPane: View {
 
     var body: some View {
         HSplitView {
-            VStack(alignment: .leading, spacing: 12) {
-                if board.fixedTriggerPoints != nil {
-                    TriggerModeBanner(model: model)
-                }
+            KeyboardStage(model: model, showsBanner: true) {
                 KeyboardView(selection: selection) { pos in
                     style(for: pos)
                 } onTap: { pos, flags in
@@ -25,12 +22,11 @@ struct ActuationPane: View {
                         selection = [pos]
                     }
                 }
+            } footer: {
                 Text(legend)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            .padding()
-            .frame(minWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
 
             VStack(alignment: .leading, spacing: 14) {
                 if model.actuation != nil, let limits = model.actuationLimits, !selection.isEmpty {
@@ -66,7 +62,7 @@ struct ActuationPane: View {
                 Spacer()
             }
             .padding()
-            .frame(minWidth: 300, idealWidth: 340, maxWidth: 420, maxHeight: .infinity)
+            .inspectorColumn()
         }
         .onDisappear { model.stopLiveTravel() }
     }
