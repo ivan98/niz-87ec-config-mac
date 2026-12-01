@@ -45,6 +45,22 @@ public struct KeyboardModel: Identifiable, Sendable {
         case layerContains(layer: Int, code: UInt8, message: String)
     }
 
+    /// A layer the firmware keeps in flash, which the tool shows but cannot change (the L84's
+    /// Office layer, M0). It is not part of a ``Keymap``: reads, writes and profiles skip it.
+    public struct FixedLayer: Sendable {
+        public let name: String
+        /// One code per key position (0 = the key sends nothing on this layer).
+        public let codes: [UInt8]
+
+        public init(name: String, codes: [UInt8]) {
+            self.name = name
+            self.codes = codes
+        }
+
+        /// The layer's role, from its name like ``KeyboardModel/layerRole(_:)``.
+        public var role: LayerRole { KeyboardModel.role(ofLayerNamed: name) }
+    }
+
     public let id: String
     public let name: String
     /// Product IDs of the configuration interface (vendor ID ``HIDLink/configVendorID``).
@@ -65,6 +81,10 @@ public struct KeyboardModel: Identifiable, Sendable {
     public let firmwareLayerCount: Int
     /// Layers the user edits, in order (index 0 = base layer).
     public let layerNames: [String]
+    /// Read-only layers stored in the firmware, shown before the editable ones.
+    public let fixedLayers: [FixedLayer]
+    /// What the fixed layers are and how to reach them, shown with them.
+    public let fixedLayersNote: String?
     public let writePolicy: WritePolicy
     public let safetyChecks: [SafetyCheck]
     /// One-line explanation of where writes go, shown next to the keymap.
@@ -104,6 +124,7 @@ public struct KeyboardModel: Identifiable, Sendable {
 
     public init(id: String, name: String, productIDs: Set<Int>, macModeProductPrefixes: [String],
                 keyCount: Int, firmwareLayerCount: Int, layerNames: [String],
+                fixedLayers: [FixedLayer] = [], fixedLayersNote: String? = nil,
                 writePolicy: WritePolicy, safetyChecks: [SafetyCheck], keymapNote: String,
                 packetGap: TimeInterval, keys: [Key], width: Double, height: Double,
                 baseCode: @escaping @Sendable (Int) -> UInt8, fnLayer: [Int: UInt8],
@@ -113,6 +134,7 @@ public struct KeyboardModel: Identifiable, Sendable {
                 supportsKeyTravel: Bool = false, fixedTriggerPoints: (high: Int, low: Int)? = nil,
                 modeSwitchSteps: [String] = KeyboardModel.replugModeSwitchSteps) {
         precondition(keys.map(\.position) == Array(1...keyCount), "\(id): key positions must be 1...keyCount")
+        precondition(fixedLayers.allSatisfy { $0.codes.count == keyCount }, "\(id): fixed layers must have keyCount codes")
         precondition(factoryLayers?.allSatisfy { $0.count == keyCount } ?? true, "\(id): factory layers must have keyCount codes")
         self.id = id
         self.name = name
@@ -121,6 +143,8 @@ public struct KeyboardModel: Identifiable, Sendable {
         self.keyCount = keyCount
         self.firmwareLayerCount = firmwareLayerCount
         self.layerNames = layerNames
+        self.fixedLayers = fixedLayers
+        self.fixedLayersNote = fixedLayersNote
         self.writePolicy = writePolicy
         self.safetyChecks = safetyChecks
         self.keymapNote = keymapNote
@@ -257,7 +281,11 @@ public struct KeyboardModel: Identifiable, Sendable {
     /// The role of editable layer `layer`, from its name ("… Fn", "… Fn2", "Fn layer").
     public func layerRole(_ layer: Int) -> LayerRole {
         guard layerNames.indices.contains(layer) else { return .base }
-        let words = layerNames[layer].split(separator: " ")
+        return KeyboardModel.role(ofLayerNamed: layerNames[layer])
+    }
+
+    static func role(ofLayerNamed name: String) -> LayerRole {
+        let words = name.split(separator: " ")
         if words.contains("Fn2") { return .fn2 }
         if words.contains("Fn") { return .fn }
         return .base

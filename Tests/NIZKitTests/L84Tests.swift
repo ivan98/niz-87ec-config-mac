@@ -132,6 +132,25 @@ final class L84Tests: XCTestCase {
                        [.base, .fn, .fn2, .base, .fn, .fn2, .base, .fn, .fn2])
         XCTAssertEqual((0..<2).map { KeyboardModel.x87ec.layerRole($0) }, [.base, .fn])
     }
+
+    /// M0 (Office) is shown read-only and is what M1–M3 hold after a factory reset; it never
+    /// enters the keymap that is read or written.
+    func testOfficeLayerIsFixedAndMatchesTheFactoryTables() {
+        let m = KeyboardModel.l84
+        XCTAssertEqual(m.fixedLayers.map(\.name), ["M0", "M0 Fn"])
+        XCTAssertEqual(m.fixedLayers.map(\.role), [.base, .fn])
+        let factory = m.factoryKeymap
+        for (i, fixed) in m.fixedLayers.enumerated() {
+            XCTAssertEqual(fixed.codes.map { $0 == 0 ? KeyAction.none : .keys([$0]) }, factory.layers[i])
+        }
+        XCTAssertEqual(fixed(m, 16, layer: 1), 0x9F) // Fn + Del cycles the layers
+        XCTAssertEqual(factory.layers.count, m.layerNames.count)
+        XCTAssertTrue(KeyboardModel.x87ec.fixedLayers.isEmpty)
+    }
+
+    private func fixed(_ m: KeyboardModel, _ pos: Int, layer: Int) -> UInt8 {
+        m.fixedLayers[layer].codes[pos - 1]
+    }
 }
 
 final class KeyNameTests: XCTestCase {

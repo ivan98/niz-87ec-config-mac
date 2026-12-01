@@ -20,6 +20,11 @@ extension KeyboardModel {
         keyCount: 85,
         firmwareLayerCount: 9,
         layerNames: ["M1", "M1 Fn", "M1 Fn2", "M2", "M2 Fn", "M2 Fn2", "M3", "M3 Fn", "M3 Fn2"],
+        fixedLayers: [
+            FixedLayer(name: "M0", codes: l84Factory[0]),
+            FixedLayer(name: "M0 Fn", codes: l84Factory[1]),
+        ],
+        fixedLayersNote: "M0 (Office) is the layout built into the firmware. It cannot be changed, so it is always there to fall back on: press Fn + Del until the OLED shows M0. Some functions, such as the numpad-overlay lock (Fn + Esc), work only on M0.",
         writePolicy: .asIs,
         safetyChecks: (0..<3).flatMap { m -> [SafetyCheck] in
             let name = "M\(m + 1)"
@@ -34,7 +39,7 @@ extension KeyboardModel {
                                message: "\(name): the Fn table has no layer-cycle key (Fn + Del by default), so you could not switch layers while on \(name)."),
             ]
         },
-        keymapNote: "M0 (Office) is fixed in the firmware; these are the programmable layers M1–M3. Fn + Del cycles M0 → M1 → M2 → M3. Writing replaces all nine tables.",
+        keymapNote: "M1–M3 are the programmable layers; M0 (Office) is fixed in the firmware. Fn + Del cycles M0 → M1 → M2 → M3. Writing replaces all nine tables.",
         packetGap: 0.02,
         keys: l84Keys,
         width: 16,
