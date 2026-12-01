@@ -40,7 +40,11 @@ struct KeyEditor: View {
                     ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
                 }
             } header: {
-                Text(layer == 0 ? "Base layer" : "Fn layer")
+                switch board.layerRole(layer) {
+                case .base: Text("Base layer")
+                case .fn: Text("Fn layer")
+                case .fn2: Text("Fn2 layer")
+                }
             }
 
             switch action {
@@ -52,7 +56,7 @@ struct KeyEditor: View {
             case .keys(let codes):
                 Section("Sends") {
                     ComboEditor(codes: Binding { codes } set: { action = .keys($0) })
-                    if codes.contains(KeyCodes.fn) && codes.count == 1 {
+                    if board.fnNeededOnBothLayers && codes.contains(KeyCodes.fn) && codes.count == 1 {
                         Text("Fn has to be assigned on both the base and the Fn layer of the same key.")
                             .font(.caption).foregroundStyle(.secondary)
                     }

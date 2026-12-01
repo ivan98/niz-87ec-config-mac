@@ -115,6 +115,23 @@ final class L84Tests: XCTestCase {
         map.layers[7][15] = .none               // M3 Fn: no layer cycle
         XCTAssertEqual(m.safetyWarnings(for: map).count, 2)
     }
+
+    func testFnMovedOnBaseTableOnlyIsAccepted() {
+        // Fn moved to RCtrl on M3 base, Fn table left factory: the firmware releases a key
+        // through the table it was pressed on, so this layout works.
+        let m = KeyboardModel.l84
+        var map = m.factoryKeymap
+        map.layers[6][80] = .keys([0x47])       // M3 base: Fn becomes RAlt
+        map.layers[6][81] = .keys([KeyCodes.fn]) // M3 base: RCtrl becomes Fn
+        XCTAssertEqual(m.safetyWarnings(for: map), [])
+    }
+
+    func testLayerRoles() {
+        let m = KeyboardModel.l84
+        XCTAssertEqual((0..<9).map { m.layerRole($0) },
+                       [.base, .fn, .fn2, .base, .fn, .fn2, .base, .fn, .fn2])
+        XCTAssertEqual((0..<2).map { KeyboardModel.x87ec.layerRole($0) }, [.base, .fn])
+    }
 }
 
 final class KeyNameTests: XCTestCase {

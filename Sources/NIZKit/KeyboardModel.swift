@@ -251,6 +251,28 @@ public struct KeyboardModel: Identifiable, Sendable {
         }
     }
 
+    /// Which key opens a layer: none (a base table), Fn, or Fn2.
+    public enum LayerRole: Sendable, Equatable { case base, fn, fn2 }
+
+    /// The role of editable layer `layer`, from its name ("… Fn", "… Fn2", "Fn layer").
+    public func layerRole(_ layer: Int) -> LayerRole {
+        guard layerNames.indices.contains(layer) else { return .base }
+        let words = layerNames[layer].split(separator: " ")
+        if words.contains("Fn2") { return .fn2 }
+        if words.contains("Fn") { return .fn }
+        return .base
+    }
+
+    /// Whether the Fn key must be Fn on both the base and Fn layer of the same key.
+    public var fnNeededOnBothLayers: Bool {
+        safetyChecks.contains {
+            switch $0 {
+            case .fnReachable, .fnReachableIn: return true
+            default: return false
+            }
+        }
+    }
+
     /// Problems that could leave the keyboard hard to use after writing `map`.
     public func safetyWarnings(for map: Keymap) -> [String] {
         var out: [String] = []

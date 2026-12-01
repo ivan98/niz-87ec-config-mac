@@ -24,8 +24,12 @@ extension KeyboardModel {
         safetyChecks: (0..<3).flatMap { m -> [SafetyCheck] in
             let name = "M\(m + 1)"
             return [
-                .fnReachableIn(base: m * 3, fn: m * 3 + 1, fnCode: KeyCodes.fn,
-                               message: "\(name): no key is Fn on both the base and Fn tables, so \(name)'s Fn layer, and Fn + Del to leave \(name), would be unreachable."),
+                // The Fn key only has to be on the base table. The key loop (S27 0x3a3c-0x3b44)
+                // remembers the Fn state each key was pressed under and resolves the release
+                // from that same table, so Fn is released through its base entry whatever the
+                // Fn table holds at that position.
+                .layerContains(layer: m * 3, code: KeyCodes.fn,
+                               message: "\(name): the base table has no Fn key, so \(name)'s Fn layer, and Fn + Del to leave \(name), would be unreachable."),
                 .layerContains(layer: m * 3 + 1, code: 0x9F,
                                message: "\(name): the Fn table has no layer-cycle key (Fn + Del by default), so you could not switch layers while on \(name)."),
             ]

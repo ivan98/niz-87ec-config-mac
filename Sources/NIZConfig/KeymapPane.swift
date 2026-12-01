@@ -28,9 +28,13 @@ struct KeymapPane: View {
                 } onTap: { pos, _ in
                     selected = pos
                 }
-                Text(layer == 0
-                     ? "Click a key to change what it sends. Highlighted keys differ from the factory layout."
-                     : "Fn layer: what each key does while Fn is held. Empty keys do nothing.")
+                Group {
+                    switch board.layerRole(layer) {
+                    case .base: Text("Click a key to change what it sends. Highlighted keys differ from the factory layout.")
+                    case .fn: Text("Fn layer: what each key does while Fn is held. Empty keys do nothing.")
+                    case .fn2: Text("Fn2 layer: what each key does while Fn2 is held. Empty keys do nothing.")
+                    }
+                }
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Label(board.keymapNote, systemImage: "info.circle")
